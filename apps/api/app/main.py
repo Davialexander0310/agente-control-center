@@ -1,7 +1,8 @@
-﻿from datetime import datetime, timezone
+﻿import os
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
-from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -13,7 +14,20 @@ from app.ws import manager
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Agent Control Center Core", version="0.3.0")
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+if ENV_FILE.exists():
+    for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+        if "=" in line and not line.strip().startswith("#"):
+            k, v = line.strip().split("=", 1)
+            os.environ.setdefault(k, v)
+
+API_KEY = os.getenv("ACC_API_KEY", "acc-secret-key-2026")
+
+def verify_api_key(x_api_key: str | None = Header(default=None)):
+    if x_api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
+
+app = FastAPI(title="Agent Control Center Core", version="0.4.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -29,12 +43,16 @@ WEB_INDEX = Path(__file__).resolve().parents[2] / "web" / "index.html"
 def serve_ui():
     return FileResponse(WEB_INDEX)
 
+@app.get("/manifest.json")
+def serve_manifest():
+    return FileResponse(Path(__file__).resolve().parents[2] / "web" / "manifest.json")
+
 @app.get("/health")
 def health_check() -> dict:
     return {
         "status": "ok",
         "service": "agent-control-center-core",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "ws_clients": len(manager.active_connections),
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
@@ -48,7 +66,7 @@ async def websocket_endpoint(websocket: WebSocket):
     except WebSocketDisconnect:
         manager.disconnect(websocket)
 
-@app.post("/api/v1/events", status_code=201)
+@app.post("/api/v1/events", status_code=201, dependencies=[Depends(verify_api_key)])
 async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> dict:
     agent = db.query(models.Agent).filter(models.Agent.id == event_in.agent_id).first()
     now = datetime.now(timezone.utc)
@@ -161,6 +179,17 @@ def list_approvals(status: str = "pending", db: Session = Depends(get_db)) -> li
         }
         for ap in approvals
     ]
+
+@app.get("/api/v1/approvals/{approval_id}", dependencies=[Depends(verify_api_key)])
+def get_approval(approval_id: str, db: Session = Depends(get_db)) -> dict:
+    ap = db.query(models.Approval).filter(models.Approval.id == approval_id).first()
+    if not ap:
+        raise HTTPException(status_code=404, detail="Approval not found")
+    return {
+        "id": ap.id,
+        "status": ap.status,
+        "decided_at": ap.decided_at.isoformat() if ap.decided_at else None,
+    }
 
 @app.post("/api/v1/approvals/{approval_id}/decide")
 async def decide_approval(

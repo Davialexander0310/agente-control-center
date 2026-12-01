@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#090d16" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
   <title>Agent Control Center</title>
   <style>
     :root {
@@ -146,6 +148,7 @@
     }
 
     async function decide(id, decision) {
+      if (navigator.vibrate) navigator.vibrate(40);
       await fetch(`/api/v1/approvals/${id}/decide`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -156,7 +159,10 @@
     async function simulateEvent() {
       await fetch('/api/v1/events', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': 'acc-secret-key-2026'
+        },
         body: JSON.stringify({
           agent_id: 'n8n-outreach-01',
           agent_name: 'Agente Prospecção',
@@ -178,7 +184,13 @@
         dot.classList.remove('connected');
         setTimeout(connectWS, 2000);
       };
-      ws.onmessage = () => fetchAll();
+      ws.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        if (data.event_type === 'approval.required' && navigator.vibrate) {
+          navigator.vibrate([100, 50, 100]);
+        }
+        fetchAll();
+      };
     }
 
     fetchAll();
