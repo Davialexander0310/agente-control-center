@@ -10,3 +10,11 @@ node_modules/
 dist/
 .vscode/
 .cursor/
+
+.env
+apps/api/.env
+.venv/
+
+.env
+apps/api/.env
+.venv/

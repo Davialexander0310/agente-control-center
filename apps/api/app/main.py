@@ -1,4 +1,5 @@
 ﻿import os
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -14,17 +15,23 @@ from app.ws import manager
 
 Base.metadata.create_all(bind=engine)
 
-ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
-if ENV_FILE.exists():
-    for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-        if "=" in line and not line.strip().startswith("#"):
-            k, v = line.strip().split("=", 1)
-            os.environ.setdefault(k, v)
+for env_path in (
+    Path(__file__).resolve().parents[1] / ".env",
+    Path(__file__).resolve().parents[3] / ".env",
+):
+    if env_path.exists():
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
-API_KEY = os.getenv("ACC_API_KEY", "acc-secret-key-2026")
+API_KEY = os.getenv("ACC_API_KEY", "").strip()
 
 def verify_api_key(x_api_key: str | None = Header(default=None)):
-    if x_api_key != API_KEY:
+    if not API_KEY:
+        raise HTTPException(status_code=503, detail="ACC_API_KEY not configured on server")
+    if not x_api_key or not secrets.compare_digest(x_api_key, API_KEY):
         raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
 
 app = FastAPI(title="Agent Control Center Core", version="0.4.0")

@@ -1,11 +1,11 @@
-# Agent Control Center (ACC)
+﻿# Agent Control Center (ACC)
 
-Central física e digital de supervisão, telemetria em tempo real e aprovação **Human-in-the-Loop** para múltiplos agentes de IA.
+Central fÃ­sica e digital de supervisÃ£o, telemetria em tempo real e aprovaÃ§Ã£o **Human-in-the-Loop** para mÃºltiplos agentes de IA.
 
 ## Arquitetura
-- **Core API (`apps/api`):** FastAPI + SQLite + WebSockets (`/ws`) + Autenticação via `X-API-Key`.
-- **Mission Control UI (`apps/web`):** Interface PWA responsiva (telas 21:9 e desktop) com atualização em tempo real.
-- **Python SDK & Agentes (`connectors/`):** Cliente zero-dependências (`ACCClient`) que aguarda decisão humana.
+- **Core API (`apps/api`):** FastAPI + SQLite + WebSockets (`/ws`) + AutenticaÃ§Ã£o via `X-API-Key`.
+- **Mission Control UI (`apps/web`):** Interface PWA responsiva (telas 21:9 e desktop) com atualizaÃ§Ã£o em tempo real.
+- **Python SDK & Agentes (`connectors/`):** Cliente zero-dependÃªncias (`ACCClient`) que aguarda decisÃ£o humana.
 
 ## Como Executar
 
@@ -20,8 +20,8 @@ Acesse http://localhost:8000 (ou http://<IP-LOCAL>:8000 no celular) e rode o age
 
 PowerShell
 python connectors/examples/git_release_agent.py
-Integração via Webhook / n8n
-Envie um POST para /api/v1/events com o header X-API-Key: acc-secret-key-2026:
+IntegraÃ§Ã£o via Webhook / n8n
+Envie um POST para /api/v1/events com o header X-API-Key: sua-chave-secreta-aqui:
 
 JSON
 {
@@ -32,3 +32,4 @@ JSON
   "title": "Autorizar disparo de proposta",
   "payload": { "cliente": "Empresa X", "valor": 4500 }
 }
+
