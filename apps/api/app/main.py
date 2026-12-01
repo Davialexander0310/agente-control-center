@@ -1,16 +1,19 @@
 ﻿from datetime import datetime, timezone
+from pathlib import Path
 from uuid import uuid4
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app import models
 from app.database import Base, engine, get_db
 from app.schemas.events import ApprovalDecision, EventCreate
+from app.ws import manager
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Agent Control Center Core", version="0.2.0")
+app = FastAPI(title="Agent Control Center Core", version="0.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -20,17 +23,33 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+WEB_INDEX = Path(__file__).resolve().parents[2] / "web" / "index.html"
+
+@app.get("/")
+def serve_ui():
+    return FileResponse(WEB_INDEX)
+
 @app.get("/health")
 def health_check() -> dict:
     return {
         "status": "ok",
         "service": "agent-control-center-core",
-        "version": "0.2.0",
+        "version": "0.3.0",
+        "ws_clients": len(manager.active_connections),
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+
 @app.post("/api/v1/events", status_code=201)
-def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> dict:
+async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> dict:
     agent = db.query(models.Agent).filter(models.Agent.id == event_in.agent_id).first()
     now = datetime.now(timezone.utc)
     if not agent:
@@ -79,6 +98,7 @@ def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> dict:
         db.add(db_approval)
 
     db.commit()
+    await manager.broadcast({"type": "state_updated", "event_type": event_in.event_type})
     return {
         "accepted": True,
         "event_id": event_in.event_id,
@@ -99,7 +119,7 @@ def list_agents(db: Session = Depends(get_db)) -> list[dict]:
     ]
 
 @app.get("/api/v1/events")
-def list_events(limit: int = 50, db: Session = Depends(get_db)) -> list[dict]:
+def list_events(limit: int = 40, db: Session = Depends(get_db)) -> list[dict]:
     events = (
         db.query(models.Event)
         .order_by(models.Event.timestamp.desc())
@@ -143,7 +163,7 @@ def list_approvals(status: str = "pending", db: Session = Depends(get_db)) -> li
     ]
 
 @app.post("/api/v1/approvals/{approval_id}/decide")
-def decide_approval(
+async def decide_approval(
     approval_id: str, body: ApprovalDecision, db: Session = Depends(get_db)
 ) -> dict:
     approval = (
@@ -175,6 +195,7 @@ def decide_approval(
     )
     db.add(decision_event)
     db.commit()
+    await manager.broadcast({"type": "state_updated", "event_type": "approval.decided"})
 
     return {
         "id": approval.id,

@@ -1,0 +1,188 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <title>Agent Control Center</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 700; letter-spacing: 0.05em; font-size: 0.95rem; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--err); }
+    .dot.connected { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .grid {
+      flex: 1; display: grid; grid-template-columns: 240px 1.2fr 1fr; gap: 12px;
+      padding: 12px; overflow: hidden;
+    }
+    @media (max-width: 920px) {
+      body { height: auto; overflow-y: auto; }
+      .grid { grid-template-columns: 1fr; overflow: visible; }
+    }
+    .col {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .col-header {
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+      font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--muted);
+      display: flex; justify-content: space-between;
+    }
+    .list { padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: #0d1320; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    }
+    .card.approval { border-left: 4px solid var(--warn); }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+    }
+    .badge.online { background: rgba(16,185,129,0.15); color: var(--ok); }
+    .badge.blocked { background: rgba(245,158,11,0.15); color: var(--warn); }
+    .badge.error { background: rgba(239,68,68,0.15); color: var(--err); }
+    .title { font-weight: 600; font-size: 0.92rem; margin: 6px 0; }
+    .desc { font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
+    pre {
+      background: #060911; padding: 8px; border-radius: 6px; font-size: 0.72rem;
+      color: #93c5fd; overflow-x: auto; margin-bottom: 10px;
+    }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      border: none; border-radius: 6px; padding: 10px; font-weight: 700; cursor: pointer; font-size: 0.85rem;
+    }
+    .btn-approve { background: var(--ok); color: #042f2e; }
+    .btn-reject { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid var(--err); }
+    .btn-sim { background: var(--accent); color: white; padding: 6px 12px; font-size: 0.75rem; }
+    .empty { color: var(--muted); font-size: 0.82rem; text-align: center; padding: 24px 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span id="wsDot" class="dot"></span> AGENT CONTROL CENTER</div>
+    <button class="btn-sim" onclick="simulateEvent()">+ Simular Agente</button>
+  </header>
+
+  <main class="grid">
+    <section class="col">
+      <div class="col-header"><span>Agentes</span><span id="agentCount">0</span></div>
+      <div id="agentsList" class="list"></div>
+    </section>
+
+    <section class="col">
+      <div class="col-header"><span>Aprovações Pendentes</span><span id="approvalCount">0</span></div>
+      <div id="approvalsList" class="list"></div>
+    </section>
+
+    <section class="col">
+      <div class="col-header"><span>Feed em Tempo Real</span><span id="eventCount">0</span></div>
+      <div id="eventsList" class="list"></div>
+    </section>
+  </main>
+
+  <script>
+    async function fetchAll() {
+      const [agents, approvals, events] = await Promise.all([
+        fetch('/api/v1/agents').then(r => r.json()),
+        fetch('/api/v1/approvals?status=pending').then(r => r.json()),
+        fetch('/api/v1/events?limit=25').then(r => r.json())
+      ]);
+
+      document.getElementById('agentCount').textContent = agents.length;
+      document.getElementById('agentsList').innerHTML = agents.length
+        ? agents.map(a => `
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>${a.name}</strong>
+                <span class="badge ${a.status}">${a.status}</span>
+              </div>
+              <div class="desc" style="margin-top:4px;margin-bottom:0;">ID: ${a.id}</div>
+            </div>
+          `).join('')
+        : '<div class="empty">Nenhum agente registrado</div>';
+
+      document.getElementById('approvalCount').textContent = approvals.length;
+      document.getElementById('approvalsList').innerHTML = approvals.length
+        ? approvals.map(ap => `
+            <div class="card approval">
+              <span class="badge blocked">${ap.agent_name}</span>
+              <div class="title">${ap.title}</div>
+              ${ap.description ? `<div class="desc">${ap.description}</div>` : ''}
+              <pre>${JSON.stringify(ap.payload, null, 2)}</pre>
+              <div class="actions">
+                <button class="btn-approve" onclick="decide('${ap.id}', 'approved')">APROVAR</button>
+                <button class="btn-reject" onclick="decide('${ap.id}', 'rejected')">REJEITAR</button>
+              </div>
+            </div>
+          `).join('')
+        : '<div class="empty">Nenhuma pendência humana</div>';
+
+      document.getElementById('eventCount').textContent = events.length;
+      document.getElementById('eventsList').innerHTML = events.length
+        ? events.map(ev => `
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--muted);">
+                <span>${ev.agent_name}</span>
+                <span>${new Date(ev.timestamp).toLocaleTimeString()}</span>
+              </div>
+              <div class="title" style="font-size:0.84rem;">${ev.title}</div>
+              <span class="badge online">${ev.event_type}</span>
+            </div>
+          `).join('')
+        : '<div class="empty">Sem eventos ainda</div>';
+    }
+
+    async function decide(id, decision) {
+      await fetch(`/api/v1/approvals/${id}/decide`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision })
+      });
+    }
+
+    async function simulateEvent() {
+      await fetch('/api/v1/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agent_id: 'n8n-outreach-01',
+          agent_name: 'Agente Prospecção',
+          event_type: 'approval.required',
+          severity: 'high',
+          title: 'Enviar lote de 15 e-mails comerciais',
+          description: 'Campanha B2B validada. Aguardando disparo.',
+          payload: { destinatarios: 15, template: 'follow-up-q4' }
+        })
+      });
+    }
+
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${location.host}/ws`);
+      const dot = document.getElementById('wsDot');
+      ws.onopen = () => dot.classList.add('connected');
+      ws.onclose = () => {
+        dot.classList.remove('connected');
+        setTimeout(connectWS, 2000);
+      };
+      ws.onmessage = () => fetchAll();
+    }
+
+    fetchAll();
+    connectWS();
+  </script>
+</body>
+</html>
