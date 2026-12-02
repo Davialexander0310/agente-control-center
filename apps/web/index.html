@@ -3,379 +3,425 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#090d16" />
-  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#000000" />
   <link rel="manifest" href="/manifest.json" />
-  <title>Agent Control Center</title>
+  <title>ACC • Jarvis LED Matrix</title>
   <style>
-    :root {
-      --bg: #090d16;
-      --panel: #111827;
-      --border: #1f2937;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
-      --ok: #10b981;
-      --warn: #f59e0b;
-      --err: #ef4444;
-      --accent: #3b82f6;
+    :root { --led: #00e5ff; --glow: rgba(0, 229, 255, 0.35); }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100dvh; overflow: hidden;
+      background: #000000; color: #e5e7eb;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      user-select: none;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-    header {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+    .screen {
+      display: flex; flex-direction: column; justify-content: space-between;
+      height: 100dvh; padding: 14px 18px 22px;
     }
-    .brand { font-weight: 700; letter-spacing: 0.05em; font-size: 0.9rem; display: flex; align-items: center; gap: 8px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--err); flex-shrink: 0; }
-    .dot.connected { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-    .header-actions { display: flex; align-items: center; gap: 8px; }
-    .kpi-bar {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
-      padding: 8px 12px 0 12px;
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 10; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #070709; border: 1px solid #1b1b22; border-radius: 999px;
+      padding: 6px 12px; font-size: 11px; color: #9ca3af; cursor: pointer;
     }
-    .kpi {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
-      padding: 6px 10px; display: flex; flex-direction: column;
+    .pill.active { border-color: var(--led); color: #fff; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--led); box-shadow: 0 0 8px var(--led); }
+
+    .matrix-stage {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px; cursor: pointer;
     }
-    .kpi-label { font-size: 0.65rem; text-transform: uppercase; color: var(--muted); font-weight: 700; }
-    .kpi-val { font-size: 0.95rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
-    .grid {
-      flex: 1; display: grid; grid-template-columns: 240px 1.2fr 1fr; gap: 12px;
-      padding: 12px; overflow: hidden;
+    canvas#ledMatrix {
+      width: 100%; max-width: 680px; aspect-ratio: 2 / 1;
+      display: block; image-rendering: pixelated;
     }
-    @media (max-width: 920px) {
-      body { height: auto; overflow-y: auto; }
-      .grid { grid-template-columns: 1fr; overflow: visible; }
-      .kpi-bar { grid-template-columns: repeat(2, 1fr); }
+    .caption { text-align: center; max-width: 340px; }
+    .cap-main { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: var(--led); text-transform: uppercase; }
+    .cap-sub { font-size: 11px; color: #52525b; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .alert-card {
+      display: none; flex-direction: column; gap: 10px;
+      background: #060608; border: 1px solid var(--led);
+      box-shadow: 0 0 24px var(--glow); border-radius: 18px; padding: 14px; z-index: 15;
     }
-    .col {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      display: flex; flex-direction: column; overflow: hidden;
+    .alert-card.visible { display: flex; }
+    .alert-head { display: flex; justify-content: space-between; font-size: 10px; color: var(--led); font-weight: 700; letter-spacing: 0.06em; }
+    .alert-title { font-size: 15px; font-weight: 700; color: #fff; font-family: system-ui, sans-serif; }
+    .alert-reason { font-size: 12px; color: #a1a1aa; background: #0f0f13; padding: 8px 10px; border-radius: 8px; border-left: 3px solid var(--led); font-family: system-ui, sans-serif; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn { border: none; border-radius: 12px; padding: 13px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn-approve { background: #10b981; color: #022c22; }
+    .btn-reject { background: #ef4444; color: #fff; }
+    .btn-resolve { background: #ff2a4b; color: #fff; grid-column: span 2; }
+
+    .drawer {
+      position: fixed; inset: auto 0 0 0; height: 66dvh; background: #060608;
+      border-top: 1px solid #27272a; border-radius: 22px 22px 0 0; padding: 16px;
+      transform: translateY(105%); transition: transform 0.28s ease; z-index: 30;
+      display: flex; flex-direction: column; gap: 10px;
     }
-    .col-header {
-      padding: 10px 14px; border-bottom: 1px solid var(--border);
-      font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--muted);
-      display: flex; justify-content: space-between;
-    }
-    .list { padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-    .card {
-      background: #0d1320; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
-    }
-    .card.approval { border-left: 4px solid var(--warn); }
-    .badge {
-      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
-    }
-    .badge.online { background: rgba(16,185,129,0.15); color: var(--ok); }
-    .badge.blocked { background: rgba(245,158,11,0.15); color: var(--warn); }
-    .badge.error { background: rgba(239,68,68,0.15); color: var(--err); }
-    .title { font-weight: 600; font-size: 0.92rem; margin: 6px 0; }
-    .desc { font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
-    pre {
-      background: #060911; padding: 8px; border-radius: 6px; font-size: 0.72rem;
-      color: #93c5fd; overflow-x: auto; margin-bottom: 10px;
-    }
-    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    button {
-      border: none; border-radius: 6px; padding: 10px; font-weight: 700; cursor: pointer; font-size: 0.85rem;
-    }
-    .btn-approve { background: var(--ok); color: #042f2e; }
-    .btn-reject { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid var(--err); }
-    .btn-sim { background: var(--accent); color: white; padding: 6px 10px; font-size: 0.75rem; }
-    .btn-wake {
-      background: #1f2937; color: var(--muted); border: 1px solid var(--border);
-      padding: 6px 10px; font-size: 0.75rem; transition: all 0.2s;
-    }
-    .btn-wake.active {
-      background: rgba(16,185,129,0.15); color: var(--ok); border-color: var(--ok);
-    }
-    .btn-wake.error {
-      background: rgba(239,68,68,0.15); color: #fca5a5; border-color: var(--err);
-    }
-    .empty { color: var(--muted); font-size: 0.82rem; text-align: center; padding: 24px 8px; }
+    .drawer.open { transform: translateY(0); }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat { background: #0c0c10; border: 1px solid #1e1e26; border-radius: 10px; padding: 8px; text-align: center; }
+    .stat b { font-size: 16px; color: #fff; display: block; }
+    .stat span { font-size: 10px; color: #71717a; }
+    .feed { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .item { background: #0b0b0f; border: 1px solid #191922; border-radius: 10px; padding: 8px 10px; font-size: 11px; }
+    .item.auto { border-left: 3px solid #00ff9d; }
+    .item.crit { border-left: 3px solid #ffaa00; }
+    .item.err { border-left: 3px solid #ff2a4b; }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand"><span id="wsDot" class="dot"></span> ACC MISSION CONTROL</div>
-    <div class="header-actions">
-      <button id="wakeBtn" class="btn-wake" onclick="toggleWakeLock()">Tela: Normal</button>
-      <button class="btn-sim" onclick="simulateEvent()">+ Simular</button>
+  <div class="screen">
+    <div class="topbar">
+      <button class="pill" id="voiceBtn" onclick="toggleVoice(event)">
+        <span class="dot"></span>
+        <span id="voiceLabel">VOZ JARVIS: OFF</span>
+      </button>
+      <button class="pill" onclick="toggleDrawer()">
+        <span id="agentCount">0 AGENTES</span> • LOGS
+      </button>
     </div>
-  </header>
 
-  <section class="kpi-bar">
-    <div class="kpi">
-      <span class="kpi-label">Agentes</span>
-      <span id="kpiAgents" class="kpi-val">0</span>
+    <div class="matrix-stage" onclick="startListening()">
+      <canvas id="ledMatrix" width="960" height="480"></canvas>
+      <div class="caption">
+        <div class="cap-main" id="capMain">SISTEMA AUTÔNOMO ATIVO</div>
+        <div class="cap-sub" id="capSub">Toque na matriz LED para falar com Jarvis</div>
+      </div>
     </div>
-    <div class="kpi">
-      <span class="kpi-label">Pendências</span>
-      <span id="kpiApprovals" class="kpi-val" style="color:var(--warn);">0</span>
-    </div>
-    <div class="kpi">
-      <span class="kpi-label">Eventos (25)</span>
-      <span id="kpiEvents" class="kpi-val">0</span>
-    </div>
-    <div class="kpi">
-      <span class="kpi-label">Sessão Ativa</span>
-      <span id="kpiUptime" class="kpi-val" style="color:var(--ok);">00:00:00</span>
-    </div>
-  </section>
 
-  <main class="grid">
-    <section class="col">
-      <div class="col-header"><span>Agentes</span><span id="agentCount">0</span></div>
-      <div id="agentsList" class="list"></div>
-    </section>
+    <div class="alert-card" id="alertCard">
+      <div class="alert-head"><span id="alertBadge">AUTORIZAÇÃO</span><span id="alertAgent">AGENTE</span></div>
+      <div class="alert-title" id="alertTitle">—</div>
+      <div class="alert-reason" id="alertReason">—</div>
+      <div class="btn-row" id="alertActions"></div>
+    </div>
+  </div>
 
-    <section class="col">
-      <div class="col-header"><span>Aprovações Pendentes</span><span id="approvalCount">0</span></div>
-      <div id="approvalsList" class="list"></div>
-    </section>
-
-    <section class="col">
-      <div class="col-header"><span>Feed em Tempo Real</span><span id="eventCount">0</span></div>
-      <div id="eventsList" class="list"></div>
-    </section>
-  </main>
+  <div class="drawer" id="drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong style="font-size:13px">Auditoria do Filtro Autônomo</strong>
+      <button class="pill" onclick="toggleDrawer()">Fechar</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sAgents">0</b><span>Agentes</span></div>
+      <div class="stat"><b id="sAuto">0</b><span>Auto-Aprovadas</span></div>
+      <div class="stat"><b id="sCrit">0</b><span>Escaladas</span></div>
+    </div>
+    <div class="feed" id="feedList"></div>
+  </div>
 
   <script>
-    let wakeLock = null;
-    let wakeEnabled = false;
-    let noSleepVideo = null;
-    let noSleepTimer = null;
-    const sessionStart = Date.now();
+    const COLS = 48, ROWS = 24;
+    const canvas = document.getElementById("ledMatrix");
+    const ctx = canvas.getContext("2d");
 
-    function getFallbackVideo() {
-      if (noSleepVideo) return noSleepVideo;
-      const canvas = document.createElement('canvas');
-      canvas.width = 2;
-      canvas.height = 2;
-      const ctx = canvas.getContext('2d');
-      let toggle = false;
-      const drawFrame = () => {
-        ctx.fillStyle = toggle ? '#090d16' : '#0a0e17';
-        ctx.fillRect(0, 0, 2, 2);
-        toggle = !toggle;
-      };
-      drawFrame();
+    const PALETTES = {
+      idle:      { main: "#00e5ff", core: "#d8fbff", glow: "rgba(0,229,255,0.45)" },
+      auto:      { main: "#00ff9d", core: "#dcfff0", glow: "rgba(0,255,157,0.55)" },
+      approval:  { main: "#ffaa00", core: "#fff2cc", glow: "rgba(255,170,0,0.65)" },
+      error:     { main: "#ff2a4b", core: "#ffd6dc", glow: "rgba(255,42,75,0.65)" },
+      listening: { main: "#a855f7", core: "#f3e8ff", glow: "rgba(168,85,247,0.65)" }
+    };
 
-      const v = document.createElement('video');
-      v.setAttribute('playsinline', '');
-      v.setAttribute('muted', '');
-      v.muted = true;
-      v.playsInline = true;
-      v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;bottom:0;right:0;';
+    let mode = "idle";
+    let speaking = false;
+    let gazeX = 0, gazeY = 0, targetX = 0, targetY = 0;
+    let blinkAmt = 0; // 0 = aberto, 1 = fechado
+    let eyeMood = "normal"; // normal | happy | curious | squint
+    let state = { agents: [], approvals: [], events: [] };
+    let voiceEnabled = false;
+    let lastSpokenId = null;
+    let autoTimer = null;
 
-      if (typeof canvas.captureStream === 'function') {
-        v.srcObject = canvas.captureStream(1);
-        noSleepTimer = setInterval(drawFrame, 2000);
-      }
-      document.body.appendChild(v);
-      noSleepVideo = v;
-      return v;
+    function setMode(newMode, mainTxt, subTxt) {
+      mode = newMode;
+      const pal = PALETTES[newMode] || PALETTES.idle;
+      document.documentElement.style.setProperty("--led", pal.main);
+      document.documentElement.style.setProperty("--glow", pal.glow);
+      if (mainTxt) document.getElementById("capMain").textContent = mainTxt;
+      if (subTxt !== undefined) document.getElementById("capSub").textContent = subTxt;
     }
 
-    async function enableKeepAwake() {
-      if (window.isSecureContext && 'wakeLock' in navigator) {
-        try {
-          wakeLock = await navigator.wakeLock.request('screen');
-          wakeEnabled = true;
-          updateWakeUI('active');
-          wakeLock.addEventListener('release', () => {
-            if (!wakeEnabled) updateWakeUI('idle');
-          });
-          return;
-        } catch (err) {
-          console.warn('WakeLock nativo indisponível:', err);
-        }
-      }
-
-      try {
-        const video = getFallbackVideo();
-        if (!video.srcObject) throw new Error('captureStream indisponível');
-        await video.play();
-        wakeEnabled = true;
-        updateWakeUI('active');
-      } catch (err) {
-        console.warn('Fallback de tela ativa falhou:', err);
-        updateWakeUI('error');
-      }
-    }
-
-    async function disableKeepAwake() {
-      wakeEnabled = false;
-      if (wakeLock) {
-        try { await wakeLock.release(); } catch (_) {}
-        wakeLock = null;
-      }
-      if (noSleepTimer) {
-        clearInterval(noSleepTimer);
-        noSleepTimer = null;
-      }
-      if (noSleepVideo) {
-        noSleepVideo.pause();
-        if (noSleepVideo.srcObject) {
-          noSleepVideo.srcObject.getTracks().forEach(t => t.stop());
-        }
-        noSleepVideo.remove();
-        noSleepVideo = null;
-      }
-      updateWakeUI('idle');
-    }
-
-    async function toggleWakeLock() {
-      if (navigator.vibrate) navigator.vibrate(25);
-      if (wakeEnabled) {
-        await disableKeepAwake();
-      } else {
-        await enableKeepAwake();
-      }
-    }
-
-    function updateWakeUI(state) {
-      const btn = document.getElementById('wakeBtn');
-      btn.classList.remove('active', 'error');
-      if (state === 'active') {
-        btn.textContent = 'Tela: Sempre Ativa';
-        btn.classList.add('active');
-      } else if (state === 'error') {
-        btn.textContent = 'Tela: Bloqueada';
-        btn.classList.add('error');
-      } else {
-        btn.textContent = 'Tela: Normal';
-      }
-    }
-
-    document.addEventListener('visibilitychange', async () => {
-      if (wakeEnabled && document.visibilityState === 'visible') {
-        await enableKeepAwake();
-      }
-    });
-
+    /* Loop de comportamento vivo (olhar pros lados, piscar, curioso) */
     setInterval(() => {
-      const diff = Math.floor((Date.now() - sessionStart) / 1000);
-      const h = String(Math.floor(diff / 3600)).padStart(2, '0');
-      const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
-      const s = String(diff % 60).padStart(2, '0');
-      document.getElementById('kpiUptime').textContent = `${h}:${m}:${s}`;
-    }, 1000);
+      if (mode !== "idle") { targetX = 0; targetY = 0; return; }
+      const r = Math.random();
+      if (r < 0.28) { targetX = -4; targetY = 0; eyeMood = "normal"; }
+      else if (r < 0.56) { targetX = 4; targetY = 0; eyeMood = "normal"; }
+      else if (r < 0.72) { targetX = 3; targetY = -2; eyeMood = "curious"; }
+      else if (r < 0.85) { targetX = -3; targetY = -2; eyeMood = "curious"; }
+      else { targetX = 0; targetY = 0; eyeMood = "normal"; }
+      setTimeout(() => { targetX = 0; targetY = 0; eyeMood = "normal"; }, 1350);
+    }, 2900);
 
-    async function fetchAll() {
+    function triggerBlink(doubleBlink = false) {
+      let step = 0;
+      const seq = [0.35, 0.85, 1, 0.6, 0];
+      const iv = setInterval(() => {
+        blinkAmt = seq[step++] ?? 0;
+        if (step >= seq.length) {
+          clearInterval(iv);
+          if (doubleBlink) setTimeout(() => triggerBlink(false), 140);
+        }
+      }, 38);
+    }
+    setInterval(() => triggerBlink(Math.random() < 0.25), 4100);
+
+    function computeLedBrightness(x, y, t) {
+      const gx = Math.round(gazeX);
+      const gy = Math.round(gazeY);
+      const centers = [14 + gx, 33 + gx];
+
+      if (mode === "listening") {
+        const wave = Math.sin(x * 0.45 - t * 9) * 4 + Math.cos(x * 0.25 + t * 6) * 2;
+        return Math.abs(y - (12 + wave)) <= 1.4 ? 2 : 0;
+      }
+
+      let level = 0;
+      centers.forEach((cx, idx) => {
+        const cy = 11 + gy;
+        const dx = x - cx;
+        const dy = y - cy;
+
+        if (mode === "error") {
+          if (Math.abs(dx) <= 4 && Math.abs(dy) <= 4 && Math.abs(Math.abs(dx) - Math.abs(dy)) <= 1) {
+            level = Math.max(level, Math.abs(dx) === Math.abs(dy) ? 2 : 1);
+          }
+          return;
+        }
+
+        if (mode === "auto" || eyeMood === "happy") {
+          const archY = cy - 2 + Math.floor((dx * dx) / 7);
+          if (Math.abs(dx) <= 5 && Math.abs(y - archY) <= 1) level = 2;
+          return;
+        }
+
+        let rx = mode === "approval" ? 6 : 5;
+        let ry = mode === "approval" ? 7 : 6;
+        if (eyeMood === "curious" && idx === 1) ry += 1;
+
+        const openRy = Math.max(0, Math.round(ry * (1 - blinkAmt)));
+        if (openRy === 0) {
+          if (Math.abs(dx) <= rx && dy === 0) level = 2;
+          return;
+        }
+
+        const inBox = Math.abs(dx) <= rx && Math.abs(dy) <= openRy;
+        const isCorner = Math.abs(dx) === rx && Math.abs(dy) === openRy;
+        if (inBox && !isCorner) {
+          const isInner = Math.abs(dx) <= rx - 2 && Math.abs(dy) <= openRy - 2;
+          level = Math.max(level, isInner ? 2 : 1);
+        }
+      });
+
+      /* Barrinha de voz pixelada na base quando Jarvis está falando */
+      if (speaking && y >= 20 && y <= 22 && x >= 18 && x <= 29) {
+        const barH = Math.abs(Math.sin(t * 18 + x * 0.9)) * 2.4;
+        if (22 - y <= barH) level = 2;
+      }
+      return level;
+    }
+
+    function renderMatrix(now) {
+      const t = now * 0.001;
+      gazeX += (targetX - gazeX) * 0.22;
+      gazeY += (targetY - gazeY) * 0.22;
+
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const cellW = canvas.width / COLS;
+      const cellH = canvas.height / ROWS;
+      const pad = 3.2;
+      const pal = PALETTES[mode] || PALETTES.idle;
+
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const lv = computeLedBrightness(x, y, t);
+          const px = x * cellW + pad;
+          const py = y * cellH + pad;
+          const pw = cellW - pad * 2;
+          const ph = cellH - pad * 2;
+
+          if (lv === 0) {
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = "#09090c";
+          } else if (lv === 1) {
+            ctx.shadowColor = pal.main;
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = pal.main;
+          } else {
+            ctx.shadowColor = pal.main;
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = pal.core;
+          }
+          ctx.beginPath();
+          ctx.roundRect(px, py, pw, ph, 3);
+          ctx.fill();
+        }
+      }
+      requestAnimationFrame(renderMatrix);
+    }
+    requestAnimationFrame(renderMatrix);
+
+    function speak(text) {
+      if (!voiceEnabled || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "pt-BR";
+      u.rate = 1.04;
+      u.onstart = () => { speaking = true; };
+      u.onend = () => { speaking = false; };
+      window.speechSynthesis.speak(u);
+    }
+
+    function toggleVoice(e) {
+      if (e) e.stopPropagation();
+      voiceEnabled = !voiceEnabled;
+      document.getElementById("voiceBtn").classList.toggle("active", voiceEnabled);
+      document.getElementById("voiceLabel").textContent = voiceEnabled ? "VOZ JARVIS: ON" : "VOZ JARVIS: OFF";
+      if (voiceEnabled) speak("Matriz ativa. Monitorando seu ecossistema de agentes.");
+      else if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); speaking = false; }
+    }
+
+    function startListening() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { document.getElementById("capSub").textContent = "Voz indisponível neste navegador."; return; }
+      if (!voiceEnabled) {
+        voiceEnabled = true;
+        document.getElementById("voiceBtn").classList.add("active");
+        document.getElementById("voiceLabel").textContent = "VOZ JARVIS: ON";
+      }
       try {
-        const [agents, approvals, events] = await Promise.all([
-          fetch('/api/v1/agents').then(r => r.json()),
-          fetch('/api/v1/approvals?status=pending').then(r => r.json()),
-          fetch('/api/v1/events?limit=25').then(r => r.json())
-        ]);
+        const rec = new SR();
+        rec.lang = "pt-BR";
+        setMode("listening", "OUVINDO VOCÊ...", "Diga: aprovar, rejeitar, resolver ou status");
+        rec.onresult = (ev) => {
+          const cmd = ev.results[0][0].transcript.toLowerCase();
+          document.getElementById("capSub").textContent = 'Comando: "' + cmd + '"';
+          handleVoice(cmd);
+        };
+        rec.onerror = () => { renderUI(); document.getElementById("capSub").textContent = "Microfone bloqueado em HTTP."; };
+        rec.onend = () => { if (mode === "listening") renderUI(); };
+        rec.start();
+      } catch (_) { renderUI(); }
+    }
 
-        document.getElementById('agentCount').textContent = agents.length;
-        document.getElementById('kpiAgents').textContent = agents.length;
-        document.getElementById('agentsList').innerHTML = agents.length
-          ? agents.map(a => `
-              <div class="card">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong>${a.name}</strong>
-                  <span class="badge ${a.status}">${a.status}</span>
-                </div>
-                <div class="desc" style="margin-top:4px;margin-bottom:0;">ID: ${a.id}</div>
-              </div>
-            `).join('')
-          : '<div class="empty">Nenhum agente registrado</div>';
-
-        document.getElementById('approvalCount').textContent = approvals.length;
-        document.getElementById('kpiApprovals').textContent = approvals.length;
-        document.getElementById('approvalsList').innerHTML = approvals.length
-          ? approvals.map(ap => `
-              <div class="card approval">
-                <span class="badge blocked">${ap.agent_name}</span>
-                <div class="title">${ap.title}</div>
-                ${ap.description ? `<div class="desc">${ap.description}</div>` : ''}
-                <pre>${JSON.stringify(ap.payload, null, 2)}</pre>
-                <div class="actions">
-                  <button class="btn-approve" onclick="decide('${ap.id}', 'approved')">APROVAR</button>
-                  <button class="btn-reject" onclick="decide('${ap.id}', 'rejected')">REJEITAR</button>
-                </div>
-              </div>
-            `).join('')
-          : '<div class="empty">Nenhuma pendência humana</div>';
-
-        document.getElementById('eventCount').textContent = events.length;
-        document.getElementById('kpiEvents').textContent = events.length;
-        document.getElementById('eventsList').innerHTML = events.length
-          ? events.map(ev => `
-              <div class="card">
-                <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--muted);">
-                  <span>${ev.agent_name}</span>
-                  <span>${new Date(ev.timestamp).toLocaleTimeString()}</span>
-                </div>
-                <div class="title" style="font-size:0.84rem;">${ev.title}</div>
-                <span class="badge online">${ev.event_type}</span>
-              </div>
-            `).join('')
-          : '<div class="empty">Sem eventos ainda</div>';
-      } catch (err) {
-        console.warn('Falha ao atualizar painel:', err);
+    async function handleVoice(cmd) {
+      const pending = state.approvals[0];
+      const errAgent = state.agents.find(a => a.status === "error");
+      if (/(aprovar|autorizar|pode|sim|libera|confirma)/.test(cmd) && pending) {
+        await decideApproval(pending.id, "approved");
+        speak("Autorizado.");
+      } else if (/(rejeitar|negar|não|nao|bloquear|cancela)/.test(cmd) && pending) {
+        await decideApproval(pending.id, "rejected");
+        speak("Rejeitado.");
+      } else if (/(resolver|limpar|corrigido)/.test(cmd) && errAgent) {
+        await resolveAgent(errAgent.id);
+        speak("Incidente resolvido.");
+      } else if (/(status|resumo|relat)/.test(cmd)) {
+        const autoCount = state.events.filter(e => e.title.startsWith("[AUTO-APROVADO]")).length;
+        speak(`${state.agents.length} agentes ativos, ${autoCount} rotinas filtradas automaticamente e ${state.approvals.length} pendências.`);
+        renderUI();
+      } else {
+        speak("Comando não reconhecido.");
+        renderUI();
       }
     }
 
-    async function decide(id, decision) {
-      if (navigator.vibrate) navigator.vibrate(40);
+    async function decideApproval(id, decision) {
       await fetch(`/api/v1/approvals/${id}/decide`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision })
       });
+      await refreshAll();
     }
 
-    async function simulateEvent() {
-      let apiKey = sessionStorage.getItem('acc_api_key');
-      if (!apiKey) {
-        apiKey = prompt('Digite sua X-API-Key local para simular:');
-        if (!apiKey) return;
-        sessionStorage.setItem('acc_api_key', apiKey);
+    async function resolveAgent(agentId) {
+      await fetch(`/api/v1/agents/${agentId}/resolve`, { method: "POST" });
+      await refreshAll();
+    }
+
+    function toggleDrawer() { document.getElementById("drawer").classList.toggle("open"); }
+
+    function renderUI(wsMsg) {
+      const pending = state.approvals[0];
+      const errAgent = state.agents.find(a => a.status === "error");
+      const card = document.getElementById("alertCard");
+      const actions = document.getElementById("alertActions");
+      const autoCount = state.events.filter(e => e.title.startsWith("[AUTO-APROVADO]")).length;
+
+      document.getElementById("agentCount").textContent = `${state.agents.length} AGENTES`;
+      document.getElementById("sAgents").textContent = state.agents.length;
+      document.getElementById("sAuto").textContent = autoCount;
+      document.getElementById("sCrit").textContent = state.approvals.length;
+
+      if (pending) {
+        card.classList.add("visible");
+        document.getElementById("alertBadge").textContent = "FILTRO ESCALOU • APROVAÇÃO";
+        document.getElementById("alertAgent").textContent = pending.agent_name;
+        document.getElementById("alertTitle").textContent = pending.title;
+        document.getElementById("alertReason").textContent =
+          (pending.payload && pending.payload._policy_reason) || pending.description || "Ação crítica.";
+        actions.innerHTML = `
+          <button class="btn btn-approve" onclick="decideApproval('${pending.id}', 'approved')">APROVAR</button>
+          <button class="btn btn-reject" onclick="decideApproval('${pending.id}', 'rejected')">REJEITAR</button>
+        `;
+        setMode("approval", "INTERVENÇÃO NECESSÁRIA", "Toque na matriz para responder por voz");
+        if (lastSpokenId !== pending.id) {
+          lastSpokenId = pending.id;
+          speak(`Atenção. ${pending.agent_name} pede autorização para ${pending.title}.`);
+        }
+      } else if (errAgent) {
+        const lastErr = state.events.find(e => e.agent_id === errAgent.id && e.event_type === "error.raised");
+        card.classList.add("visible");
+        document.getElementById("alertBadge").textContent = "PROBLEMA NO AGENTE";
+        document.getElementById("alertAgent").textContent = errAgent.name;
+        document.getElementById("alertTitle").textContent = lastErr ? lastErr.title : "Falha na execução";
+        document.getElementById("alertReason").textContent = "Agente interrompeu o fluxo e aguarda resolução.";
+        actions.innerHTML = `<button class="btn btn-resolve" onclick="resolveAgent('${errAgent.id}')">MARCAR COMO RESOLVIDO</button>`;
+        setMode("error", "FALHA DETECTADA", "Intervenção humana necessária");
+      } else {
+        card.classList.remove("visible");
+        if (wsMsg && wsMsg.event_type === "approval.auto_approved") {
+          clearTimeout(autoTimer);
+          setMode("auto", "FILTRO AUTO-APROVOU", `${wsMsg.agent_name}: ${wsMsg.title}`);
+          autoTimer = setTimeout(() => setMode("idle", "SISTEMA AUTÔNOMO ATIVO", `${autoCount} rotinas filtradas`), 2500);
+        } else {
+          setMode("idle", "SISTEMA AUTÔNOMO ATIVO", `${autoCount} rotinas filtradas sem interrupção`);
+        }
       }
-      const res = await fetch('/api/v1/events', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-API-Key': apiKey
-        },
-        body: JSON.stringify({
-          agent_id: 'n8n-outreach-01',
-          agent_name: 'Agente Prospecção',
-          event_type: 'approval.required',
-          severity: 'high',
-          title: 'Enviar lote de 15 e-mails comerciais',
-          description: 'Campanha B2B validada. Aguardando disparo.',
-          payload: { destinatarios: 15, template: 'follow-up-q4' }
-        })
-      });
-      if (res.status === 401 || res.status === 403) {
-        sessionStorage.removeItem('acc_api_key');
-        alert('Chave inválida. Tente simular novamente.');
-      }
+
+      document.getElementById("feedList").innerHTML = state.events.slice(0, 25).map(ev => {
+        const isAuto = ev.title.startsWith("[AUTO-APROVADO]");
+        const cls = isAuto ? "auto" : (ev.event_type === "error.raised" ? "err" : (ev.event_type === "approval.required" ? "crit" : ""));
+        return `<div class="item ${cls}"><strong>${ev.agent_name}</strong> • ${ev.title}</div>`;
+      }).join("");
+    }
+
+    async function refreshAll(wsMsg) {
+      const [agents, approvals, events] = await Promise.all([
+        fetch("/api/v1/agents").then(r => r.json()),
+        fetch("/api/v1/approvals?status=pending").then(r => r.json()),
+        fetch("/api/v1/events?limit=40").then(r => r.json())
+      ]);
+      state = { agents, approvals, events };
+      renderUI(wsMsg);
     }
 
     function connectWS() {
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
       const ws = new WebSocket(`${proto}//${location.host}/ws`);
-      const dot = document.getElementById('wsDot');
-      ws.onopen = () => dot.classList.add('connected');
-      ws.onclose = () => {
-        dot.classList.remove('connected');
-        setTimeout(connectWS, 2000);
-      };
-      ws.onmessage = (e) => {
-        const data = JSON.parse(e.data);
-        if (data.event_type === 'approval.required' && navigator.vibrate) {
-          navigator.vibrate([100, 50, 100]);
-        }
-        fetchAll();
-      };
+      ws.onmessage = (ev) => { try { refreshAll(JSON.parse(ev.data)); } catch (_) { refreshAll(); } };
+      ws.onclose = () => setTimeout(connectWS, 2000);
     }
 
-    fetchAll();
+    if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
+    refreshAll();
     connectWS();
   </script>
 </body>
