@@ -2,6 +2,7 @@
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.database import Base, engine, get_db
-from app.policy import evaluate_action_policy
+from app.policy import evaluate_action_policy, load_policy, save_policy
 from app.schemas.events import ApprovalDecision, EventCreate
 from app.ws import manager
 
@@ -37,7 +38,7 @@ def verify_api_key(x_api_key: str | None = Header(default=None)):
         raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
 
 
-app = FastAPI(title="Agent Control Center Core", version="0.5.0")
+app = FastAPI(title="Agent Control Center Core", version="0.6.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -65,7 +66,7 @@ def health_check() -> dict:
     return {
         "status": "ok",
         "service": "agent-control-center-core",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "ws_clients": len(manager.active_connections),
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
@@ -79,6 +80,18 @@ async def websocket_endpoint(websocket: WebSocket):
             await websocket.receive_text()
     except WebSocketDisconnect:
         manager.disconnect(websocket)
+
+
+@app.get("/api/v1/policies")
+def get_policies() -> dict[str, Any]:
+    return load_policy()
+
+
+@app.put("/api/v1/policies")
+async def update_policies(body: dict[str, Any]) -> dict[str, Any]:
+    updated = save_policy(body)
+    await manager.broadcast({"type": "state_updated", "event_type": "policy.updated"})
+    return updated
 
 
 @app.post("/api/v1/events", status_code=201, dependencies=[Depends(verify_api_key)])
@@ -95,6 +108,7 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
             description=event_in.description,
             severity=event_in.severity,
             payload=event_in.payload,
+            agent_id=event_in.agent_id,
         )
         auto_approved = not requires_human
 

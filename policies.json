@@ -1,0 +1,34 @@
+﻿{
+  "max_auto_approve_brl": 100.0,
+  "require_human_on_unknown": false,
+  "trusted_agents": [
+    "research-01",
+    "crm-01"
+  ],
+  "critical_keywords": [
+    "produção",
+    "producao",
+    "deploy",
+    "publicar",
+    "pagamento",
+    "pix",
+    "transferência",
+    "transferencia",
+    "boleto",
+    "fatura",
+    "deletar",
+    "excluir",
+    "apagar",
+    "drop",
+    "truncate",
+    "e-mail",
+    "email",
+    "disparo",
+    "whatsapp",
+    "mensagem externa",
+    "senha",
+    "credencial",
+    "token",
+    "chave"
+  ]
+}

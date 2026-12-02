@@ -56,7 +56,7 @@
     .btn-resolve { background: #ff2a4b; color: #fff; grid-column: span 2; }
 
     .drawer {
-      position: fixed; inset: auto 0 0 0; height: 66dvh; background: #060608;
+      position: fixed; inset: auto 0 0 0; height: 74dvh; background: #060608;
       border-top: 1px solid #27272a; border-radius: 22px 22px 0 0; padding: 16px;
       transform: translateY(105%); transition: transform 0.28s ease; z-index: 30;
       display: flex; flex-direction: column; gap: 10px;
@@ -66,6 +66,15 @@
     .stat { background: #0c0c10; border: 1px solid #1e1e26; border-radius: 10px; padding: 8px; text-align: center; }
     .stat b { font-size: 16px; color: #fff; display: block; }
     .stat span { font-size: 10px; color: #71717a; }
+    .policy-box {
+      background: #0b0b0f; border: 1px solid #1e1e26; border-radius: 12px;
+      padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 11px;
+    }
+    .policy-row { display: flex; gap: 8px; align-items: center; }
+    .policy-row input {
+      flex: 1; background: #050507; border: 1px solid #27272a; color: #fff;
+      border-radius: 8px; padding: 6px 8px; font-size: 11px; font-family: inherit;
+    }
     .feed { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
     .item { background: #0b0b0f; border: 1px solid #191922; border-radius: 10px; padding: 8px 10px; font-size: 11px; }
     .item.auto { border-left: 3px solid #00ff9d; }
@@ -81,7 +90,7 @@
         <span id="voiceLabel">VOZ JARVIS: OFF</span>
       </button>
       <button class="pill" onclick="toggleDrawer()">
-        <span id="agentCount">0 AGENTES</span> • LOGS
+        <span id="agentCount">0 AGENTES</span> • REGRAS & LOGS
       </button>
     </div>
 
@@ -103,13 +112,21 @@
 
   <div class="drawer" id="drawer">
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <strong style="font-size:13px">Auditoria do Filtro Autônomo</strong>
+      <strong style="font-size:13px">Governança Autônoma & Auditoria</strong>
       <button class="pill" onclick="toggleDrawer()">Fechar</button>
     </div>
     <div class="stats">
       <div class="stat"><b id="sAgents">0</b><span>Agentes</span></div>
       <div class="stat"><b id="sAuto">0</b><span>Auto-Aprovadas</span></div>
       <div class="stat"><b id="sCrit">0</b><span>Escaladas</span></div>
+    </div>
+    <div class="policy-box">
+      <div style="color:#a1a1aa">Limite Auto-Aprovação (R$) e Palavras Críticas:</div>
+      <div class="policy-row">
+        <input type="number" id="polLimit" step="10" placeholder="100" style="max-width:95px" />
+        <input type="text" id="polKeywords" placeholder="pix, deploy, deletar..." />
+        <button class="pill active" onclick="savePolicyUI()">Salvar</button>
+      </div>
     </div>
     <div class="feed" id="feedList"></div>
   </div>
@@ -130,8 +147,8 @@
     let mode = "idle";
     let speaking = false;
     let gazeX = 0, gazeY = 0, targetX = 0, targetY = 0;
-    let blinkAmt = 0; // 0 = aberto, 1 = fechado
-    let eyeMood = "normal"; // normal | happy | curious | squint
+    let blinkAmt = 0;
+    let eyeMood = "normal";
     let state = { agents: [], approvals: [], events: [] };
     let voiceEnabled = false;
     let lastSpokenId = null;
@@ -146,7 +163,6 @@
       if (subTxt !== undefined) document.getElementById("capSub").textContent = subTxt;
     }
 
-    /* Loop de comportamento vivo (olhar pros lados, piscar, curioso) */
     setInterval(() => {
       if (mode !== "idle") { targetX = 0; targetY = 0; return; }
       const r = Math.random();
@@ -218,7 +234,6 @@
         }
       });
 
-      /* Barrinha de voz pixelada na base quando Jarvis está falando */
       if (speaking && y >= 20 && y <= 22 && x >= 18 && x <= 29) {
         const barH = Math.abs(Math.sin(t * 18 + x * 0.9)) * 2.4;
         if (22 - y <= barH) level = 2;
@@ -305,7 +320,7 @@
           document.getElementById("capSub").textContent = 'Comando: "' + cmd + '"';
           handleVoice(cmd);
         };
-        rec.onerror = () => { renderUI(); document.getElementById("capSub").textContent = "Microfone bloqueado em HTTP."; };
+        rec.onerror = () => { renderUI(); document.getElementById("capSub").textContent = "Microfone exige HTTPS no celular."; };
         rec.onend = () => { if (mode === "listening") renderUI(); };
         rec.start();
       } catch (_) { renderUI(); }
@@ -346,7 +361,27 @@
       await refreshAll();
     }
 
-    function toggleDrawer() { document.getElementById("drawer").classList.toggle("open"); }
+    async function loadPolicyUI() {
+      const pol = await fetch("/api/v1/policies").then(r => r.json());
+      document.getElementById("polLimit").value = pol.max_auto_approve_brl ?? 100;
+      document.getElementById("polKeywords").value = (pol.critical_keywords || []).join(", ");
+    }
+
+    async function savePolicyUI() {
+      const limit = parseFloat(document.getElementById("polLimit").value || "100");
+      const kws = document.getElementById("polKeywords").value.split(",").map(s => s.trim()).filter(Boolean);
+      await fetch("/api/v1/policies", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ max_auto_approve_brl: limit, critical_keywords: kws })
+      });
+      speak("Políticas de risco atualizadas.");
+    }
+
+    function toggleDrawer() {
+      const d = document.getElementById("drawer");
+      d.classList.toggle("open");
+      if (d.classList.contains("open")) loadPolicyUI();
+    }
 
     function renderUI(wsMsg) {
       const pending = state.approvals[0];

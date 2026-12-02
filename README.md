@@ -1,35 +1,36 @@
-﻿# Agent Control Center (ACC)
+﻿# Agent Control Center (ACC) — Jarvis Governance Core
 
-[![CI - API Tests](https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml/badge.svg)](https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml)
+[![CI - API Tests](https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml/badge.svg)]([https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml](https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml))
 ![Python](https://img.shields.io/badge/Python-3.12%2B-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-WebSocket%20%2B%20REST-009688)
 
-Central de governanca **Human-in-the-Loop** em tempo real para agentes autonomos e automacoes locais. Permite acompanhar telemetria em um painel PWA mobile-first e pausar acoes criticas ate receber aprovacao explicita do operador.
+Camada de governanca **Human-in-the-Loop** e supervisao por voz para ecossistemas de agentes autonomos. Enquanto rotinas seguras sao auto-aprovadas silenciosamente pelo motor de politicas, acoes criticas ou falhas acionam um painel OLED minimalista com matriz de LEDs animada e comandos de voz estilo Jarvis.
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
-    A[Agente Python / n8n] -->|POST /api/v1/events + X-API-Key| B[FastAPI Backend]
-    B --> C[(SQLite)]
-    B -->|WebSocket Broadcast| D[Painel PWA Mobile / Desktop]
-    D -->|APROVAR / REJEITAR| B
-    A -->|Polling GET /approvals/id| B
+    A[Ecossistema de Agentes] -->|POST /api/v1/events + X-API-Key| B[Motor de Politicas]
+    B -->|Rotina Segura| C[Auto-Aprovacao Silenciosa]
+    B -->|Alto Risco / Erro| D[WebSocket Broadcast]
+    D --> E[Companion Mobile Matriz LED 48x24 + Voz]
+    E -->|Toque ou Voz: Aprovar / Rejeitar| B
 ```
 
 ## Principais Recursos
 
-- **Governanca Human-in-the-Loop:** Agentes entram automaticamente em estado `blocked` ao emitir `approval.required` e aguardam decisao humana antes de prosseguir.
-- **Telemetria em Tempo Real:** Atualizacao instantanea de status dos agentes, feed de eventos e fila de pendencias via WebSocket.
-- **PWA Mobile-First com Tela Sempre Ativa:** Interface otimizada para smartphones na rede local com Screen Wake Lock API e fallback via Canvas em HTTP.
-- **Seguranca por Design:** Autenticacao via `X-API-Key` validada em tempo constante (`secrets.compare_digest`), com segredos isolados em `.env`.
-- **SDK Leve (`acc_client.py`):** Cliente Python sem dependencias externas (`urllib`) pronto para plugar em qualquer script.
+- **Filtro Autonomo de Risco (policies.json + policy.py):** Avalia palavras-chave sensiveis (pix, deploy, deletar, e-mail), limites financeiros (max_auto_approve_brl) e severidade. Rotinas seguras seguem sem interrupcao.
+- **Interface Preto OLED + Matriz LED 48x24:** Renderizada em Canvas com animacoes vivas (piscadas, olhar curioso, arcos verdes de auto-aprovacao, alerta ambar e X vermelho em falhas).
+- **Modo Jarvis (TTS & STT):** Alertas falados em portugues e resposta por voz ao tocar na matriz (aprovar, rejeitar, resolver, status).
+- **SDK Leve (examples/acc_client.py):** Integracao imediata via decorator @governanca_jarvis ou request_approval() sem dependencias externas.
 
 ## Como Executar
 
-1. Configure sua chave de API: `copy .env.example apps\api\.env`
-2. Inicie o servidor com um comando: `.\start.ps1`
-3. Teste o fluxo completo em outro terminal: `python examples\agente_real.py`
+1. Configure a chave de acesso: copy .env.example apps\api\.env
+2. Inicie o servidor: .\start.ps1
+3. Rode a simulacao do ecossistema: python examples\ecossistema_agentes.py
+
+> **Dica para microfone no celular:** Navegadores mobile exigem HTTPS para reconhecimento de voz (SpeechRecognition). Use **Tailscale** (tailscale serve 8000) ou gere certificados locais com mkcert dentro da pasta certs/ (cert.pem e key.pem) que o start.ps1 ativa HTTPS automaticamente.
 
 ## Testes Automatizados
 

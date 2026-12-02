@@ -1,55 +1,56 @@
-import time
+﻿"""
+Template pronto para conectar qualquer agente Python, CrewAI, LangGraph ou script
+ao Agent Control Center (Jarvis Governance).
+"""
+from functools import wraps
 from acc_client import ACCClient
 
+client = ACCClient(agent_id="automacao-real-01", agent_name="Agente Operacional")
 
-def executar_pipeline():
-    acc = ACCClient(
-        agent_id="sales-outreach-01",
-        agent_name="Agente Prospecção B2B",
-    )
 
-    # 1. Registra início da tarefa (agente fica ONLINE no painel)
-    print("[1/3] Iniciando pipeline de prospecção...")
-    acc.send_event(
-        event_type="task.started",
-        title="Coletando e qualificando leads B2B",
-        payload={"fonte": "CRM Local", "limite": 12},
-    )
-    time.sleep(2)
+def governanca_jarvis(acao_titulo: str, severity: str = "info"):
+    """Decorator que submete uma funcao ao filtro de risco antes de executar."""
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            payload = {"args": str(args), "kwargs": str(kwargs)}
+            if "valor" in kwargs:
+                payload["valor"] = kwargs["valor"]
 
-    # 2. Prepara a ação crítica e solicita autorização humana
-    lote = {
-        "destinatarios": 12,
-        "campanha": "Q4-Outreach-Direto",
-        "custo_estimado_usd": 0.48,
-    }
-    print("[2/3] Ação crítica pronta. Aguardando decisão no celular...")
+            autorizado = client.request_approval(
+                title=acao_titulo,
+                description=f"Execucao da funcao {func.__name__}",
+                severity=severity,
+                payload=payload,
+            )
+            if not autorizado:
+                raise PermissionError(f"Acao bloqueada pelo operador: {acao_titulo}")
 
-    aprovado = acc.request_approval(
-        title="Disparar 12 e-mails comerciais qualificados",
-        description="Leads validados sem duplicidade. Confirme para iniciar o envio.",
-        payload=lote,
-    )
+            try:
+                resultado = func(*args, **kwargs)
+                client.send_event("task.completed", f"Concluido: {acao_titulo}")
+                return resultado
+            except Exception as exc:
+                client.send_event(
+                    "error.raised",
+                    f"Falha em {acao_titulo}: {exc}",
+                    severity="critical",
+                )
+                raise
+        return wrapper
+    return decorator
 
-    # 3. Executa ou aborta conforme sua decisão no painel
-    if aprovado:
-        print("[3/3] APROVADO! Executando envio dos e-mails...")
-        time.sleep(2)
-        acc.send_event(
-            event_type="task.completed",
-            title="Lote de 12 e-mails enviado com sucesso",
-            payload={"enviados": 12, "falhas": 0},
-        )
-        print("Concluído com sucesso.")
-    else:
-        print("[3/3] REJEITADO pelo operador. Disparo cancelado com segurança.")
-        acc.send_event(
-            event_type="error.raised",
-            severity="warning",
-            title="Disparo cancelado após rejeição humana",
-            payload=lote,
-        )
+
+@governanca_jarvis("Sincronizar base interna de clientes")
+def sincronizar_rotina():
+    print("Sincronizando registros internos...")
+
+
+@governanca_jarvis("Disparar campanha de e-mail para 1.200 contatos", severity="high")
+def disparar_campanha(valor: float = 0.0):
+    print("Disparando e-mails externos autorizados!")
 
 
 if __name__ == "__main__":
-    executar_pipeline()
+    sincronizar_rotina()
+    disparar_campanha(valor=0.0)
