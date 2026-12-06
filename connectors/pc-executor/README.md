@@ -22,7 +22,7 @@ O catálogo atualmente oferece cinco ações, todas com aprovação humana obrig
 
 - `open_notepad`: abre o Bloco de Notas.
 - `open_calculator`: abre a Calculadora.
-- `open_browser`: abre o navegador padrão em uma página em branco, sem receber URLs externas.
+- `open_browser`: abre o navegador padrão em `https://example.com`, um endereço fixo de teste; não recebe URLs externas.
 - `get_system_info`: consulta sistema operacional, versão, arquitetura e versão do Python.
 - `get_running_processes`: lista até 20 nomes de processos e PIDs, sem caminhos ou linhas de comando. Esta ação é classificada como risco médio.
 
@@ -35,7 +35,7 @@ O fluxo é:
 5. O Executor consulta a fila, valida a ação no catálogo, executa o handler permitido e envia o resultado.
 6. O ACC registra o resultado e o evento correspondente.
 
-Todas as ações deste primeiro catálogo exigem aprovação humana. O Executor **não** aceita comandos arbitrários, PowerShell, shell, scripts, caminhos ou argumentos enviados pela rede. As ações de abertura usam executáveis fixos ou o navegador padrão; nenhuma recebe comandos, URLs, caminhos ou argumentos arbitrários pela rede. A consulta de processos usa `tasklist` e retorna somente nomes e PIDs.
+Todas as ações deste primeiro catálogo exigem aprovação humana. O Executor **não** aceita comandos arbitrários, PowerShell, shell, scripts, caminhos ou argumentos enviados pela rede. As ações de abertura usam executáveis fixos ou o navegador padrão em um endereço de teste fixo; nenhuma recebe comandos, URLs, caminhos ou argumentos arbitrários pela rede. A consulta de processos usa `tasklist` e retorna somente nomes e PIDs.
 
 ## Pré-requisitos
 
