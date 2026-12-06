@@ -65,7 +65,7 @@ def get_system_info() -> tuple[str, str]:
         f"Arquitetura: {platform.machine()}",
         f"Python: {platform.python_version()}",
     ]
-    return "\\n".join(details), ""
+    return "\n".join(details), ""
 
 
 def get_running_processes() -> tuple[str, str]:
@@ -89,8 +89,8 @@ def get_running_processes() -> tuple[str, str]:
     if not processes:
         return "Nenhum processo foi retornado pelo Windows.", ""
     visible = processes[:20]
-    suffix = f"\\n... e mais {len(processes) - 20} processo(s)." if len(processes) > 20 else ""
-    return f"Processos encontrados: {len(processes)}\\n" + "\\n".join(visible) + suffix, ""
+    suffix = f"\n... e mais {len(processes) - 20} processo(s)." if len(processes) > 20 else ""
+    return f"Processos encontrados: {len(processes)}\n" + "\n".join(visible) + suffix, ""
 
 
 ACTION_HANDLERS = {
