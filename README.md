@@ -1,41 +1,61 @@
-﻿# Agent Control Center (ACC) — Agent Control Center
+# Agent Control Center (ACC)
 
-[![CI - API Tests](https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml/badge.svg)]([https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml](https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml))
+[![CI - API Tests](https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml/badge.svg)](https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12%2B-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-WebSocket%20%2B%20REST-009688)
 
-Camada de governança **Human-in-the-Loop** e supervisão por voz para ecossistemas de agentes autonomos. Enquanto rotinas seguras sao auto-aprovadas silenciosamente pelo motor de politicas, acoes criticas ou falhas acionam um painel OLED minimalista com matriz de LEDs animada e comandos de voz estilo Jarvis.
+Núcleo local de governança Human-in-the-Loop para supervisionar agentes de IA. O ACC recebe eventos, aplica políticas, registra solicitações de aprovação e apresenta alertas em uma interface web que também pode ser aberta em um celular.
 
-## Arquitetura
+> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes básicos, políticas, aprovações e WebSocket. Executor Windows, automações completas, tarefas próprias e pareamento PhoneBox ainda estão em desenvolvimento.
+
+## Arquitetura atual
 
 ```mermaid
 flowchart LR
-    A[Ecossistema de Agentes] -->|POST /api/v1/events + X-API-Key| B[Motor de Politicas]
-    B -->|Rotina Segura| C[Auto-Aprovacao Silenciosa]
-    B -->|Alto Risco / Erro| D[WebSocket Broadcast]
-    D --> E[Companion Mobile Matriz LED 48x24 + Voz]
-    E -->|Toque ou Voz: Aprovar / Rejeitar| B
+    A[Agentes e integrações] -->|POST /api/v1/events + X-API-Key| B[API FastAPI]
+    B --> C[Motor de políticas]
+    C --> D[SQLite: agentes, eventos e aprovações]
+    B --> E[WebSocket autenticado]
+    E --> F[Interface web]
+    F -->|Aprovar / rejeitar| B
 ```
 
-## Principais Recursos
+## Recursos atuais
 
-- **Filtro Autonomo de Risco (policies.json + policy.py):** Avalia palavras-chave sensiveis (pix, deploy, deletar, e-mail), limites financeiros (max_auto_approve_brl) e severidade. Rotinas seguras seguem sem interrupcao.
-- **Interface Preto OLED + Matriz LED 48x24:** Renderizada em Canvas com animacoes vivas (piscadas, olhar curioso, arcos verdes de auto-aprovacao, alerta ambar e X vermelho em falhas).
-- **Modo Jarvis (TTS & STT):** Alertas falados em portugues e resposta por voz ao tocar na matriz (aprovar, rejeitar, resolver, status).
-- **SDK Leve (examples/acc_client.py):** Integracao imediata via decorator @governanca_jarvis ou request_approval() sem dependencias externas.
+- Recepção de eventos de agentes por REST.
+- Avaliação de risco por severidade, palavras-chave e limites configurados.
+- Registro de agentes, eventos e aprovações em SQLite.
+- Decisão humana de aprovações.
+- Atualizações de estado por WebSocket.
+- SDK Python para enviar eventos e aguardar decisões.
+- Interface web com alertas, histórico e controle por voz quando o navegador oferece suporte.
 
-## Como Executar
+## Segurança e acesso
 
-1. Inicie o servidor com .\start.ps1. Na primeira execução, uma chave aleatória será criada em apps\api\.env.
-2. Abra o painel e informe a chave na tela de acesso.
-3. Configure a mesma chave na variável ACC_API_KEY dos agentes que deseja conectar.
-4. Rode a simulação do ecossistema: python examples\ecossistema_agentes.py.
+- A API exige X-API-Key nas integrações e rotas privadas.
+- O painel troca a chave por uma sessão temporária em cookie HttpOnly e SameSite=Strict.
+- Sessões do painel expiram após 8 horas.
+- O WebSocket exige sessão autenticada.
+- A rota /health permanece pública.
+- O inicializador cria uma chave aleatória na primeira execução e salva em apps/api/.env.
 
-> **Dica para microfone no celular:** Navegadores mobile exigem HTTPS para reconhecimento de voz (SpeechRecognition). Use **Tailscale** (tailscale serve 8000) ou gere certificados locais com mkcert dentro da pasta certs/ (cert.pem e key.pem) que o start.ps1 ativa HTTPS automaticamente.
+Não publique a chave nem a coloque no JavaScript. HTTP não protege o tráfego em redes não confiáveis; use HTTPS quando acessar o painel por uma rede que não seja totalmente confiável.
 
-## Testes Automatizados
+## Como executar no Windows
+
+1. Execute ` .\\start.ps1 ` na raiz do repositório.
+2. Na primeira execução, copie a chave gerada no terminal e guardada em `apps/api/.env`.
+3. Abra o endereço local exibido pelo inicializador e informe a chave na tela de login.
+4. Configure a variável de ambiente `ACC_API_KEY` nos agentes que serão conectados.
+
+## Testes
 
 ```powershell
-cd apps\api
+cd apps\\api
 python -m pytest -v
 ```
+
+## Documentação
+
+- [Auditoria de integração da nova interface](docs/ACC_UI_BACKEND_AUDIT.md)
+- [Documentação da API](apps/api/README.md)
