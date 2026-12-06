@@ -8,6 +8,7 @@ from typing import Any
 from uuid import uuid4
 from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from app import models
@@ -61,8 +62,10 @@ def verify_api_key(
 
 
 app = FastAPI(title="Agent Control Center Core", version="0.6.0")
+app.mount("/assets", StaticFiles(directory=WEB_ASSETS, check_dir=False), name="assets")
 
 WEB_INDEX = Path(__file__).resolve().parents[2] / "web" / "index.html"
+WEB_ASSETS = Path(__file__).resolve().parents[2] / "web" / "assets"
 
 
 @app.get("/")
