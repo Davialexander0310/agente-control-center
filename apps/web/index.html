@@ -530,7 +530,11 @@ body.mode-mobile .toast-stack {
 }
 
 [data-logo-style="mono"] .agent-logo-img {
-  filter: grayscale(1);
+  filter: grayscale(1) brightness(0) invert(1);
+}
+
+[data-logo-style="mono"] .agent-logo-img.agent-logo-claude {
+  filter: grayscale(1) brightness(0) invert(1);
 }
 
 *, *::before, *::after {
@@ -593,17 +597,28 @@ body.mode-desktop #closeDrawerBtn {
   display: block;
   flex: 0 0 auto;
   object-fit: contain;
-  background: #fff;
-  border-radius: 4px;
-  padding: 2px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  filter: brightness(0) invert(1);
+}
+.agent-logo-img.agent-logo-claude {
+  filter: none;
+}
+.agent-logo-img.agent-logo-gemini {
+  filter: brightness(0) saturate(100%) invert(76%) sepia(43%) saturate(1436%) hue-rotate(177deg) brightness(101%) contrast(101%);
+}
+.agent-logo-img.agent-logo-copilot {
+  filter: none;
 }
 .agent-logo-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   flex-shrink: 0;
 }
 .agent-logo-fallback {
@@ -1878,12 +1893,13 @@ function getAgentLogoSvg(nameOrKey, size = 16, withBadge = false) {
   else if (key.includes('opencode')) file = 'opencode.svg';
   else if (key.includes('copilot')) file = 'copilot.svg';
 
+  const displaySize = withBadge ? Math.max(size, 22) : size;
   const logo = file
-    ? `<img class="agent-logo-img" src="/assets/brands/${file}" width="${size}" height="${size}" alt="${escapeHtml(label)}" loading="eager" decoding="async">`
-    : `<span class="agent-logo-fallback" style="width:${size}px;height:${size}px;font-size:${Math.max(8, Math.round(size * 0.42))}px;" aria-label="${escapeHtml(label)}">${key.includes('acc') ? 'ACC' : escapeHtml(label.slice(0, 2).toUpperCase())}</span>`;
+    ? `<img class="agent-logo-img agent-logo-${key.includes('claude') ? 'claude' : key.includes('gemini') ? 'gemini' : key.includes('copilot') ? 'copilot' : 'mono'}" src="/assets/brands/${file}" width="${displaySize}" height="${displaySize}" alt="${escapeHtml(label)}" loading="eager" decoding="async">`
+    : `<span class="agent-logo-fallback" style="width:${displaySize}px;height:${displaySize}px;font-size:${Math.max(8, Math.round(displaySize * 0.42))}px;" aria-label="${escapeHtml(label)}">${key.includes('acc') ? 'ACC' : escapeHtml(label.slice(0, 2).toUpperCase())}</span>`;
 
   if (withBadge) {
-    const box = size + 10;
+    const box = displaySize + 10;
     return `<span class="agent-logo-badge" style="width:${box}px;height:${box}px;">${logo}</span>`;
   }
   return logo;
