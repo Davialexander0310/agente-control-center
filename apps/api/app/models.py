@@ -35,4 +35,23 @@ class Approval(Base):
     payload = Column(JSON, default=dict)
     status = Column(String, default="pending", index=True)  # pending | approved | rejected
     decided_at = Column(DateTime, nullable=True)
+
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+
+    id = Column(String, primary_key=True, index=True)
+    action = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    status = Column(String, default="pending_approval", index=True)
+    agent_id = Column(String, ForeignKey("agents.id"), nullable=False, index=True)
+    requested_by = Column(String, nullable=False, default="ACC")
+    output = Column(Text, nullable=True)
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    approved_at = Column(DateTime, nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+
