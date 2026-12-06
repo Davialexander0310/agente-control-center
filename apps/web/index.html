@@ -3096,15 +3096,17 @@ function loadRealAgents(force = false) {
     });
 }
 
-function realAgentStatus(status) {
+function realAgentStatus(status, presence) {
+  if (status === 'blocked') return '<span class="tag tag-warn">BLOQUEADO</span>';
+  if (status === 'error') return '<span class="tag tag-err">ERRO</span>';
   const map = {
     online: ['tag-ok', 'ONLINE'],
-    blocked: ['tag-warn', 'BLOQUEADO'],
-    error: ['tag-err', 'ERRO'],
-    offline: ['', 'OFFLINE']
+    inactive: ['tag-warn', 'INATIVO'],
+    offline: ['', 'OFFLINE'],
+    unknown: ['', 'SEM CONTATO']
   };
-  const [cls, label] = map[status] || ['', String(status || 'DESCONHECIDO').toUpperCase()];
-  return `<span class="tag ${cls}">${escapeHtml(label)}</span>`;
+  const [cls, label] = map[presence] || ['', 'DESCONHECIDO'];
+  return `<span class="tag ${cls}">${label}</span>`;
 }
 
 function formatAgentSeen(value) {
@@ -3124,7 +3126,9 @@ function renderAgentes() {
     const matchesSearch = String(agent.name || '').toLowerCase().includes(q)
       || String(agent.id || '').toLowerCase().includes(q);
     const matchesStatus = STATE.agentFilter === 'todos'
-      || (STATE.agentFilter === 'online' && agent.status === 'online')
+      || (STATE.agentFilter === 'online' && agent.presence === 'online')
+      || (STATE.agentFilter === 'inactive' && agent.presence === 'inactive')
+      || (STATE.agentFilter === 'offline' && agent.presence === 'offline')
       || (STATE.agentFilter === 'blocked' && agent.status === 'blocked')
       || (STATE.agentFilter === 'error' && agent.status === 'error');
     return matchesSearch && matchesStatus;
@@ -3144,6 +3148,8 @@ function renderAgentes() {
         ${[
           ['todos', 'Todos'],
           ['online', 'Online'],
+          ['inactive', 'Inativos'],
+          ['offline', 'Offline'],
           ['blocked', 'Bloqueados'],
           ['error', 'Com Erro']
         ].map(([key, label]) => `
@@ -3178,7 +3184,7 @@ function renderAgentes() {
                 <tr class="${selected && selected.id === agent.id ? 'selected' : ''}" style="cursor:pointer;" onclick="STATE.selectedAgentId='${escapeHtml(agent.id)}';renderAll()">
                   <td class="mono text-3">${escapeHtml(agent.id)}</td>
                   <td><strong>${escapeHtml(agent.name)}</strong></td>
-                  <td>${realAgentStatus(agent.status)}</td>
+                  <td>${realAgentStatus(agent.status, agent.presence)}</td>
                   <td class="text-2">${escapeHtml(formatAgentSeen(agent.last_seen))}</td>
                 </tr>
               `).join('')}
@@ -3193,14 +3199,15 @@ function renderAgentes() {
                 <h2 style="margin:4px 0;font-size:16px;">${escapeHtml(selected.name)}</h2>
                 <div class="text-2" style="font-size:12px;">Registro recebido pelo ACC Core</div>
               </div>
-              ${realAgentStatus(selected.status)}
+              ${realAgentStatus(selected.status, selected.presence)}
             </div>
             <div class="kv-grid">
               <div class="kv-cell"><div class="kv-label">ID do Agente</div><div class="kv-val">${escapeHtml(selected.id)}</div></div>
-              <div class="kv-cell"><div class="kv-label">Estado reportado</div><div class="kv-val">${escapeHtml(selected.status)}</div></div>
+              <div class="kv-cell"><div class="kv-label">Estado operacional</div><div class="kv-val">${escapeHtml(selected.status)}</div></div>
+              <div class="kv-cell"><div class="kv-label">Presença estimada</div><div class="kv-val">${escapeHtml(selected.presence || "unknown")}</div></div>
               <div class="kv-cell"><div class="kv-label">Último contato</div><div class="kv-val">${escapeHtml(formatAgentSeen(selected.last_seen))}</div></div>
             </div>
-            <div class="sim-notice"><span class="status-dot accent"></span><span>Controles de iniciar, pausar e reiniciar ficam desativados nesta etapa: a API atual ainda não possui comandos reais para o processo do agente.</span></div>
+            <div class="sim-notice"><span class="status-dot accent"></span><span>Presença estimada pelo último evento recebido: até 2 min = online; de 2 a 15 min = inativo; acima de 15 min = offline. Isso não substitui um heartbeat do processo.</span></div>
           ` : ''}
         </div>
       </div>
@@ -4404,6 +4411,9 @@ window.onload = function () {
   initGestureNavigation();
   tickSystem();
   setInterval(tickSystem, 2000);
+  setInterval(() => {
+    if (STATE.route === 'agentes' && REAL_AGENTS_LOADED) loadRealAgents(true);
+  }, 15000);
 };
 </script>
 </body>
