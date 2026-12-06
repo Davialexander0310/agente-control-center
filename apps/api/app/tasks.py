@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app import models
+from app.action_catalog import get_action_definition, list_available_actions
 from app.database import get_db
 from app.schemas.tasks import TaskCreate, TaskResult
 from app.ws import manager
@@ -30,13 +31,25 @@ def serialize_task(task: models.Task) -> dict:
     }
 
 
+@router.get("/actions")
+def get_actions() -> list[dict]:
+    """List the actions currently enabled in the Executor catalog."""
+    return list_available_actions()
+
+
 @router.post("", status_code=201)
 async def create_task(body: TaskCreate, db: Session = Depends(get_db)) -> dict:
-    titles = {"open_notepad": "Abrir o Bloco de Notas"}
+    action = get_action_definition(body.action)
+    if not action or action.get("enabled") is not True:
+        raise HTTPException(status_code=422, detail="Ação não cadastrada ou indisponível.")
+
+    if action.get("requires_approval") is not True:
+        raise HTTPException(status_code=409, detail="Ação sem aprovação humana não está habilitada.")
+
     task = models.Task(
         id=str(uuid4()),
         action=body.action,
-        title=titles[body.action],
+        title=action["title"],
         status="pending_approval",
         agent_id=EXECUTOR_AGENT_ID,
         requested_by=body.requested_by,
