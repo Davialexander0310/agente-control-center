@@ -110,9 +110,18 @@ async def claim_next_task(agent_id: str, db: Session = Depends(get_db)) -> dict:
     )
     if not task:
         return {"task": None}
-    task.status = "running"
-    task.started_at = datetime.now(timezone.utc)
+    started_at = datetime.now(timezone.utc)
+    claimed = (
+        db.query(models.Task)
+        .filter(models.Task.id == task.id, models.Task.status == "queued")
+        .update(
+            {"status": "running", "started_at": started_at},
+            synchronize_session=False,
+        )
+    )
     db.commit()
+    if not claimed:
+        return {"task": None}
     db.refresh(task)
     await manager.broadcast({
         "type": "state_updated",
