@@ -528,7 +528,7 @@
       const proto = location.protocol === "https:" ? "wss:" : "ws:";
       const ws = new WebSocket(`${proto}//${location.host}/ws`);
       ws.onmessage = (ev) => { try { refreshAll(JSON.parse(ev.data)); } catch (_) { refreshAll(); } };
-      ws.onclose = () => setTimeout(connectWS, 2000);
+      ws.onclose = (event) => { if (event.code === 1008) { showAuthGate("Sessão expirada. Entre novamente."); return; } if (sessionReady) setTimeout(connectWS, 2000); };
     }
 
     if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
