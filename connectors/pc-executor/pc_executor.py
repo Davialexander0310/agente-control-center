@@ -93,12 +93,76 @@ def get_running_processes() -> tuple[str, str]:
     return f"Processos encontrados: {len(processes)}\n" + "\n".join(visible) + suffix, ""
 
 
+def get_resource_usage() -> tuple[str, str]:
+    """Return CPU load and physical memory totals from fixed PowerShell CIM queries."""
+    _require_windows()
+    command = (
+        "$cpu = Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average; "
+        "$os = Get-CimInstance Win32_OperatingSystem; "
+        "[PSCustomObject]@{ CpuPercent = [math]::Round($cpu.Average, 1); "
+        "MemoryTotalMB = [math]::Round($os.TotalVisibleMemorySize / 1024, 0); "
+        "MemoryFreeMB = [math]::Round($os.FreePhysicalMemory / 1024, 0) } | ConvertTo-Json -Compress"
+    )
+    result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+        check=True, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=20,
+    )
+    import json
+    data = json.loads(result.stdout)
+    total = int(data["MemoryTotalMB"])
+    free = int(data["MemoryFreeMB"])
+    used = max(total - free, 0)
+    percent = round((used / total) * 100, 1) if total else 0
+    return (
+        f"Uso médio de CPU: {data['CpuPercent']}%\\n"
+        f"RAM usada: {used} MB de {total} MB ({percent}%)\\n"
+        f"RAM livre: {free} MB",
+        "",
+    )
+
+
+def capture_screen() -> tuple[str, str]:
+    """Capture the primary display to a local PNG; image bytes are never sent to ACC."""
+    _require_windows()
+    from datetime import datetime
+    capture_dir = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "ACC" / "captures"
+    capture_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"screen-{datetime.now().strftime('%Y%m%d-%H%M%S')}.png"
+    output_path = capture_dir / filename
+    escaped_path = str(output_path).replace("'", "''")
+    command = (
+        "Add-Type -AssemblyName System.Windows.Forms; "
+        "Add-Type -AssemblyName System.Drawing; "
+        "$bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "
+        "$bitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height); "
+        "$graphics = [System.Drawing.Graphics]::FromImage($bitmap); "
+        "$graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size); "
+        f"$bitmap.Save('{escaped_path}', [System.Drawing.Imaging.ImageFormat]::Png); "
+        "$graphics.Dispose(); $bitmap.Dispose()"
+    )
+    subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+        check=True, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=30,
+    )
+    if not output_path.is_file() or output_path.stat().st_size == 0:
+        raise RuntimeError("O Windows não gerou o arquivo de captura.")
+    return (
+        f"Captura da tela principal salva localmente: {output_path}\\n"
+        "A imagem não foi enviada ao ACC Core.",
+        "",
+    )
+
+
 ACTION_HANDLERS = {
     "open_notepad": open_notepad,
     "open_calculator": open_calculator,
     "open_browser": open_browser,
     "get_system_info": get_system_info,
     "get_running_processes": get_running_processes,
+    "get_resource_usage": get_resource_usage,
+    "capture_screen": capture_screen,
 }
 
 
