@@ -149,6 +149,7 @@ def test_browser_session_rejects_cross_origin_mutation():
     )
     assert response.status_code == 403
 
+
 def test_agent_presence_uses_heartbeat_age():
     from datetime import datetime, timedelta, timezone
 
@@ -228,3 +229,81 @@ def test_agent_heartbeat_requires_authentication():
         json={"agent_id": "no-auth-agent", "agent_name": "Sem Autenticacao"},
     )
     assert response.status_code == 401
+
+
+def test_executor_action_catalog_requires_authentication():
+    assert client.get("/api/v1/tasks/actions").status_code == 401
+
+
+def test_executor_action_catalog_lists_only_enabled_actions():
+    response = client.get("/api/v1/tasks/actions", headers=HEADERS)
+    assert response.status_code == 200
+    actions = response.json()
+    assert [action["id"] for action in actions] == ["open_notepad"]
+    assert actions[0]["requires_approval"] is True
+    assert actions[0]["platforms"] == ["windows"]
+
+
+def test_executor_rejects_actions_not_in_catalog():
+    response = client.post(
+        "/api/v1/tasks",
+        headers=HEADERS,
+        json={"action": "run_arbitrary_command", "requested_by": "test"},
+    )
+    assert response.status_code == 422
+
+
+def test_executor_task_requires_approval_before_claiming():
+    from app import models
+
+    db = TestingSessionLocal()
+    if not db.query(models.Agent).filter(models.Agent.id == "pc-executor-01").first():
+        db.add(models.Agent(
+            id="pc-executor-01",
+            name="ACC Windows Executor",
+            status="online",
+        ))
+        db.commit()
+    db.close()
+
+    created = client.post(
+        "/api/v1/tasks",
+        headers=HEADERS,
+        json={"action": "open_notepad", "requested_by": "test"},
+    )
+    assert created.status_code == 201
+    task = created.json()
+    assert task["status"] == "pending_approval"
+
+    before_approval = client.get(
+        "/api/v1/tasks/next/pc-executor-01",
+        headers=HEADERS,
+    )
+    assert before_approval.status_code == 200
+    assert before_approval.json()["task"] is None
+
+    approved = client.post(
+        f"/api/v1/tasks/{task['id']}/approve",
+        headers=HEADERS,
+    )
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "queued"
+
+    claimed = client.get(
+        "/api/v1/tasks/next/pc-executor-01",
+        headers=HEADERS,
+    )
+    assert claimed.status_code == 200
+    assert claimed.json()["task"]["status"] == "running"
+
+    result = client.post(
+        f"/api/v1/tasks/{task['id']}/result",
+        headers=HEADERS,
+        json={
+            "agent_id": "pc-executor-01",
+            "status": "completed",
+            "output": "Teste de fluxo concluído.",
+        },
+    )
+    assert result.status_code == 200
+    assert result.json()["status"] == "completed"
