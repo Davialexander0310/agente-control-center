@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
-from app import models
+from app import models, tasks
 from app.database import Base, engine, get_db
 from app.policy import evaluate_action_policy, load_policy, save_policy
 from app.schemas.events import AgentHeartbeat, ApprovalDecision, EventCreate, SessionLogin
@@ -81,6 +81,7 @@ WEB_ASSETS = Path(__file__).resolve().parents[2] / "web" / "assets"
 
 app = FastAPI(title="Agent Control Center Core", version="0.6.0")
 app.mount("/assets", StaticFiles(directory=WEB_ASSETS, check_dir=False), name="assets")
+app.include_router(tasks.router, dependencies=[Depends(verify_api_key)])
 
 
 @app.get("/")
