@@ -303,6 +303,7 @@ async def agent_heartbeat(heartbeat: AgentHeartbeat, db: Session = Depends(get_d
             id=heartbeat.agent_id,
             name=heartbeat.agent_name,
             status="online",
+            last_seen=None,
             last_heartbeat=now,
         )
         db.add(agent)
