@@ -20,7 +20,7 @@ A API expõe as ações habilitadas em `GET /api/v1/tasks/actions`. A tela **Tar
 
 A única ação habilitada é **Abrir o Bloco de Notas do Windows**. O fluxo é:
 
-1. O operador seleciona a ação no catálogo da tela **Tarefas**.
+1. O operador seleciona uma das ações habilitadas no catálogo da tela **Tarefas**.
 2. A tarefa fica em `pending_approval`.
 3. O operador aprova ou rejeita no próprio ACC.
 4. Se aprovada, ela entra na fila.
@@ -63,7 +63,7 @@ Pressione `Ctrl+C` no terminal do Executor. O processo para de enviar heartbeats
 
 ## Limitações conhecidas
 
-- Apenas a ação fixa `open_notepad` está habilitada.
+- As ações são fixas e limitadas ao catálogo; cada handler precisa existir na allowlist local.
 - O catálogo descreve as ações, mas a execução exige um handler explícito no Executor.
 - Não há cancelamento de tarefa já iniciada nem recuperação automática de tarefas interrompidas.
 - O polling é local e autenticado com a chave do ACC.
