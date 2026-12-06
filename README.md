@@ -60,3 +60,12 @@ python -m pytest -v
 
 - [Auditoria de integração da nova interface](docs/ACC_UI_BACKEND_AUDIT.md)
 - [Documentação da API](apps/api/README.md)
+
+
+## Execução supervisionada no Windows
+
+O ACC possui uma fila inicial de tarefas para o conector `pc-executor-01`. Na tela **Tarefas**, o operador pode solicitar a ação fixa **Abrir o Bloco de Notas**, aprová-la ou rejeitá-la e acompanhar o resultado.
+
+O Executor consulta apenas tarefas aprovadas e executa uma lista explícita de ações permitidas. Nesta versão, não existe execução de comandos arbitrários, PowerShell ou scripts enviados pelo painel. Consulte [a documentação do conector](connectors/pc-executor/README.md) para iniciar e testar o fluxo.
+
+**Limitação:** esta é a primeira ação real integrada. Outras capacidades do Executor ainda não estão implementadas.
