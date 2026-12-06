@@ -1,558 +1,4423 @@
-﻿<!DOCTYPE html>
-<html lang="pt-BR">
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark" data-accent="orange" data-density="default" data-logo-style="brand">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#000000" />
-  <link rel="manifest" href="/manifest.json" />
-  <title>ACC • Jarvis LED Matrix</title>
-  <style>
-    :root { --led: #00e5ff; --glow: rgba(0, 229, 255, 0.35); }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      width: 100%; height: 100dvh; overflow: hidden;
-      background: #000000; color: #e5e7eb;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      user-select: none;
-    }
-    .screen {
-      display: flex; flex-direction: column; justify-content: space-between;
-      height: 100dvh; padding: 14px 18px 22px;
-    }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 10; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: #070709; border: 1px solid #1b1b22; border-radius: 999px;
-      padding: 6px 12px; font-size: 11px; color: #9ca3af; cursor: pointer;
-    }
-    .pill.active { border-color: var(--led); color: #fff; }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--led); box-shadow: 0 0 8px var(--led); }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACC — Agent Control Center (Simulação Local)</title>
+<style>
+/* ==========================================================================
+   SHELL GLOBAL & SIMULADOR MOBILE HORIZONTAL (LANDSCAPE)
+   ========================================================================== */
+body.mode-mobile {
+  background: #0A0C0E;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  padding: 10px 16px 14px;
+  gap: 10px;
+}
 
-    .matrix-stage {
-      flex: 1; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 18px; cursor: pointer;
-    }
-    canvas#ledMatrix {
-      width: 100%; max-width: 680px; aspect-ratio: 2 / 1;
-      display: block; image-rendering: pixelated;
-    }
-    .caption { text-align: center; max-width: 340px; }
-    .cap-main { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: var(--led); text-transform: uppercase; }
-    .cap-sub { font-size: 11px; color: #52525b; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Barra externa do Simulador */
+.sim-bar {
+  width: 100%;
+  max-width: 920px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background: #14171B;
+  border: 1px solid #2A2F36;
+  border-radius: 4px;
+  color: #F2F4F0;
+  font-size: 12px;
+  flex-shrink: 0;
+  z-index: 60;
+}
+body.mode-desktop .sim-bar {
+  display: none;
+  max-width: none;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+}
+.sim-bar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sim-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #939CA6;
+  letter-spacing: 0.03em;
+}
 
-    .alert-card {
-      display: none; flex-direction: column; gap: 10px;
-      background: #060608; border: 1px solid var(--led);
-      box-shadow: 0 0 24px var(--glow); border-radius: 18px; padding: 14px; z-index: 15;
-    }
-    .alert-card.visible { display: flex; }
-    .alert-head { display: flex; justify-content: space-between; font-size: 10px; color: var(--led); font-weight: 700; letter-spacing: 0.06em; }
-    .alert-title { font-size: 15px; font-weight: 700; color: #fff; font-family: system-ui, sans-serif; }
-    .alert-reason { font-size: 12px; color: #a1a1aa; background: #0f0f13; padding: 8px 10px; border-radius: 8px; border-left: 3px solid var(--led); font-family: system-ui, sans-serif; }
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .btn { border: none; border-radius: 12px; padding: 13px; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .btn-approve { background: #10b981; color: #022c22; }
-    .btn-reject { background: #ef4444; color: #fff; }
-    .btn-resolve { background: #ff2a4b; color: #fff; grid-column: span 2; }
+/* Palco e Chassi Hardware Flat Landscape */
+.device-stage {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+}
+body.mode-desktop .device-stage {
+  display: block;
+  height: 100vh;
+}
 
-    .drawer {
-      position: fixed; inset: auto 0 0 0; height: 74dvh; background: #060608;
-      border-top: 1px solid #27272a; border-radius: 22px 22px 0 0; padding: 16px;
-      transform: translateY(105%); transition: transform 0.28s ease; z-index: 30;
-      display: flex; flex-direction: column; gap: 10px;
-    }
-    .drawer.open { transform: translateY(0); }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .stat { background: #0c0c10; border: 1px solid #1e1e26; border-radius: 10px; padding: 8px; text-align: center; }
-    .stat b { font-size: 16px; color: #fff; display: block; }
-    .stat span { font-size: 10px; color: #71717a; }
-    .policy-box {
-      background: #0b0b0f; border: 1px solid #1e1e26; border-radius: 12px;
-      padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 11px;
-    }
-    .policy-row { display: flex; gap: 8px; align-items: center; }
-    .policy-row input {
-      flex: 1; background: #050507; border: 1px solid #27272a; color: #fff;
-      border-radius: 8px; padding: 6px 8px; font-size: 11px; font-family: inherit;
-    }
-    .feed { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-    .item { background: #0b0b0f; border: 1px solid #191922; border-radius: 10px; padding: 8px 10px; font-size: 11px; }
-    .item.auto { border-left: 3px solid #00ff9d; }
-    .item.crit { border-left: 3px solid #ffaa00; }
-    .item.err { border-left: 3px solid #ff2a4b; }
+.device-chassis {
+  position: relative;
+  width: min(920px, calc(100vw - 32px));
+  height: min(440px, calc(100vh - 82px));
+  aspect-ratio: 20 / 9.4;
+  max-height: 100%;
+  background: #0D0F12;
+  border: 2px solid #2F363F;
+  border-radius: 18px;
+  padding: 10px 20px 10px 24px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* Detalhe discreto de câmera/sensor na borda esquerda do chassi */
+.device-chassis::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 5px;
+  height: 36px;
+  border-radius: 3px;
+  background: #1E232A;
+  border: 1px solid #2F363F;
+}
+/* Detalhe discreto de barra de gesto na borda direita */
+.device-chassis::after {
+  content: "";
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 54px;
+  border-radius: 2px;
+  background: #252B33;
+}
 
-    #sessionGate { position:fixed; inset:0; z-index:100; display:none; place-items:center; padding:24px; background:rgba(0,0,0,.94); font-family:system-ui,sans-serif; }
-    #sessionGate.visible { display:grid; }
-    .session-panel { width:min(100%,380px); padding:24px; border:1px solid #34343b; background:#09090c; color:#f4f4f5; }
-    .session-panel h2 { font-size:18px; margin-bottom:8px; }
-    .session-panel p { color:#a1a1aa; font-size:13px; line-height:1.5; margin-bottom:16px; }
-    .session-panel input { width:100%; padding:12px; background:#050507; border:1px solid #3f3f46; color:#fff; margin-bottom:10px; }
-    .session-panel button { width:100%; padding:12px; border:0; background:#00e5ff; color:#001014; font-weight:700; cursor:pointer; }
-    #sessionError { min-height:18px; color:#fb7185; font-size:12px; margin-top:10px; }
-  </style>
+body.mode-desktop .device-chassis {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: auto;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  background: var(--bg);
+}
+body.mode-desktop .device-chassis::before,
+body.mode-desktop .device-chassis::after {
+  display: none;
+}
+
+.app-shell {
+  position: relative;
+  display: flex;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+body.mode-desktop .app-shell {
+  border-radius: 0;
+  border: none;
+}
+
+/* Sidebar */
+.sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  background: var(--surface-1);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  z-index: 45;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Modo Mobile Horizontal: Sidebar vira Drawer retrátil + Pull-Tab */
+body.mode-mobile .sidebar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 224px;
+  transform: translateX(-100%);
+  box-shadow: 12px 0 28px rgba(0, 0, 0, 0.45);
+}
+body.mode-mobile .sidebar.drawer-open {
+  transform: translateX(0);
+}
+
+.drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.52);
+  z-index: 40;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+.drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Botão Puxador (Pull-Tab) fixo na borda esquerda da tela mobile */
+.menu-pull-tab {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 38;
+  width: 22px;
+  height: 68px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  color: var(--text-2);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.28);
+  transition: background 0.12s, color 0.12s, width 0.12s, opacity 0.15s;
+  touch-action: none;
+}
+.menu-pull-tab:hover {
+  background: var(--surface-hover);
+  color: var(--accent);
+  width: 26px;
+}
+.menu-pull-tab .pull-grip {
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.7;
+}
+body.mode-mobile .menu-pull-tab {
+  display: flex;
+}
+body.mode-mobile .sidebar.drawer-open ~ .menu-pull-tab {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Ajustes compactos para Modo Mobile Horizontal (~880x420) */
+body.mode-mobile {
+  --topbar-h: 36px;
+  --pad-x: 12px;
+  --pad-y: 8px;
+  --font-size-base: 12px;
+}
+body.mode-mobile .main-area {
+  padding-left: 0;
+}
+body.mode-mobile .topbar {
+  padding: 0 10px;
+}
+body.mode-mobile .cmd-trigger span:not(.kbd) {
+  display: none;
+}
+body.mode-mobile .sim-badge {
+  display: none;
+}
+body.mode-mobile .view-container {
+  padding-left: 16px; /* espaço discreto para o pull-tab não cobrir texto */
+  touch-action: pan-y;
+  user-select: none;
+}
+body.mode-mobile .view-container input,
+body.mode-mobile .view-container textarea,
+body.mode-mobile .view-container .console-box,
+body.mode-mobile .view-container .code-block {
+  user-select: text;
+}
+body.mode-mobile .telemetry-strip {
+  grid-template-columns: repeat(5, 1fr);
+}
+body.mode-mobile .telemetry-cell {
+  padding: 7px 10px;
+}
+body.mode-mobile .telemetry-val {
+  font-size: 14px;
+}
+body.mode-mobile .presence-band {
+  padding: 8px 12px;
+  gap: 10px;
+}
+body.mode-mobile .home-split {
+  grid-template-columns: 1.35fr 1fr;
+  min-height: auto;
+}
+body.mode-mobile .assistant-layout {
+  grid-template-columns: 185px 1fr;
+  height: calc(100% - 0px);
+}
+body.mode-mobile .chat-feed {
+  padding: 10px 14px;
+  gap: 10px;
+}
+body.mode-mobile .master-detail {
+  grid-template-columns: 1.15fr 1fr;
+  min-height: auto;
+}
+body.mode-mobile .phonebox-layout {
+  grid-template-columns: 1.1fr 0.95fr;
+  min-height: auto;
+}
+body.mode-mobile .phonebox-stage {
+  padding: 10px;
+}
+body.mode-mobile .phone-chassis {
+  width: 245px;
+  padding: 7px;
+}
+body.mode-mobile .phone-screen {
+  min-height: 240px;
+}
+body.mode-mobile .settings-layout {
+  grid-template-columns: 170px 1fr;
+  min-height: auto;
+}
+body.mode-mobile .settings-body {
+  padding: 12px 16px;
+}
+body.mode-mobile .about-hero {
+  padding: 14px 16px;
+}
+body.mode-mobile .about-col {
+  padding: 12px 16px;
+}
+
+/* Animação direcional suave na troca de sessão */
+@keyframes slideFromRight {
+  from { opacity: 0.35; transform: translateX(26px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideFromLeft {
+  from { opacity: 0.35; transform: translateX(-26px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.view-container.slide-next {
+  animation: slideFromRight 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.view-container.slide-prev {
+  animation: slideFromLeft 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ==========================================================================
+   INDICADOR FLUTUANTE ARREDONDADO (CAROUSEL HUD DE SESSÕES)
+   ========================================================================== */
+.swipe-hud {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translate(-50%, 16px);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.swipe-hud.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.hud-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--text-2);
+  cursor: pointer;
+  padding: 4px;
+  transition: background 0.12s, color 0.12s, transform 0.15s;
+}
+.hud-slot:hover {
+  background: var(--surface-hover);
+  color: var(--text-1);
+}
+.hud-slot.far {
+  opacity: 0.35;
+  transform: scale(0.8);
+}
+.hud-slot.near {
+  opacity: 0.68;
+  transform: scale(0.92);
+}
+.hud-slot.current {
+  opacity: 1;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+  padding: 5px 10px;
+  font-weight: 700;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.hud-slot.current .nav-icon {
+  color: var(--accent-fg);
+  width: 15px;
+  height: 15px;
+}
+.hud-slot .nav-icon {
+  width: 15px;
+  height: 15px;
+  color: currentColor;
+}
+.hud-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border-strong);
+  opacity: 0.6;
+}
+
+/* Modais e Notificações contidos dentro do app-shell quando no Simulador */
+body.mode-mobile .notif-drawer {
+  position: absolute;
+  top: var(--topbar-h);
+  height: calc(100% - var(--topbar-h));
+  width: 280px;
+}
+body.mode-mobile .modal-backdrop {
+  position: absolute;
+}
+body.mode-mobile .toast-stack {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  width: 260px;
+}
+
+/* Em telas pequenas / celular real em paisagem, remove o frame externo automaticamente */
+@media (max-width: 900px) and (max-height: 520px) {
+  body.mode-mobile {
+    padding: 0;
+    gap: 0;
+  }
+  body.mode-mobile .sim-bar {
+    display: none;
+  }
+  body.mode-mobile .device-chassis {
+    width: 100vw;
+    height: 100vh;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+  body.mode-mobile .device-chassis::before,
+  body.mode-mobile .device-chassis::after {
+    display: none;
+  }
+  body.mode-mobile .app-shell {
+    border: none;
+    border-radius: 0;
+  }
+}
+
+/* ==========================================================================
+   TOKENS DE DESIGN, TEMAS E BASE ARQUITETURAL FLAT
+   ========================================================================== */
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", "SFMono-Regular", Consolas, monospace;
+  --font-size-base: 13px;
+
+  --bg: #111315;
+  --surface-1: #16191D;
+  --surface-2: #1C2026;
+  --surface-hover: #232830;
+  --border: #262B33;
+  --border-strong: #343B46;
+
+  --text-1: #F2F4F0;
+  --text-2: #9AA3AE;
+  --text-3: #68717C;
+
+  --accent: #FF4D00;
+  --accent-fg: #FFFFFF;
+  --accent-muted: rgba(255, 77, 0, 0.12);
+
+  --ok: #26C281;
+  --ok-muted: rgba(38, 194, 129, 0.14);
+  --warn: #E5A93B;
+  --warn-muted: rgba(229, 169, 59, 0.14);
+  --err: #F04E4E;
+  --err-muted: rgba(240, 78, 78, 0.14);
+
+  --sidebar-w: 224px;
+  --topbar-h: 44px;
+  --pad-x: 16px;
+  --pad-y: 12px;
+  --radius: 3px;
+}
+
+[data-theme="light"] {
+  --bg: #F4F5F3;
+  --surface-1: #EAECE8;
+  --surface-2: #FFFFFF;
+  --surface-hover: #E2E5DF;
+  --border: #D2D6CF;
+  --border-strong: #B6BCB3;
+  --text-1: #111315;
+  --text-2: #4A525B;
+  --text-3: #727B85;
+}
+
+[data-accent="orange"] {
+  --accent: #FF4D00;
+  --accent-fg: #FFFFFF;
+  --accent-muted: rgba(255, 77, 0, 0.12);
+}
+[data-accent="acid"] {
+  --accent: #B8FF2C;
+  --accent-fg: #111315;
+  --accent-muted: rgba(184, 255, 44, 0.14);
+}
+[data-accent="electric"] {
+  --accent: #2D7FF9;
+  --accent-fg: #FFFFFF;
+  --accent-muted: rgba(45, 127, 249, 0.14);
+}
+
+[data-density="compact"] {
+  --pad-x: 12px;
+  --pad-y: 7px;
+  --font-size-base: 12px;
+}
+
+[data-logo-style="mono"] .agent-logo-img {
+  filter: grayscale(1) brightness(0) invert(1);
+}
+
+[data-logo-style="mono"] .agent-logo-img.agent-logo-claude {
+  filter: grayscale(1) brightness(0) invert(1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.mode-desktop {
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  padding: 0;
+}
+
+body.mode-desktop #closeDrawerBtn {
+  display: none;
+}
+
+/* Utilitários Tipográficos */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.text-1 { color: var(--text-1); }
+.text-2 { color: var(--text-2); }
+.text-3 { color: var(--text-3); }
+.text-ok { color: var(--ok); }
+.text-warn { color: var(--warn); }
+.text-err { color: var(--err); }
+.text-accent { color: var(--accent); }
+
+/* Emblema ACC e Logos dos Agentes */
+.acc-emblem {
+  color: var(--text-1);
+  display: block;
+}
+.acc-emblem .acc-core {
+  transform-origin: 12px 12px;
+  transition: transform 0.25s ease;
+}
+.acc-emblem.processing .acc-core {
+  animation: accCorePulse 1.4s ease-in-out infinite;
+}
+@keyframes accCorePulse {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  50% { transform: scale(0.76) rotate(45deg); opacity: 0.75; }
+}
+
+.agent-logo-img {
+  display: block;
+  flex: 0 0 auto;
+  object-fit: contain;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  filter: brightness(0) invert(1);
+}
+.agent-logo-img.agent-logo-claude {
+  filter: none;
+}
+.agent-logo-img.agent-logo-gemini {
+  filter: brightness(0) saturate(100%) invert(76%) sepia(43%) saturate(1436%) hue-rotate(177deg) brightness(101%) contrast(101%);
+}
+.agent-logo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+.agent-logo-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 4px;
+  background: var(--surface-3);
+  color: var(--text-1);
+  font-weight: 700;
+  letter-spacing: -.04em;
+}
+
+/* Sidebar Interna */
+.sidebar-brand {
+  height: var(--topbar-h);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.brand-name {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+}
+.brand-sub {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+}
+.sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-section-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.09em;
+  color: var(--text-3);
+  padding: 10px 8px 4px;
+  text-transform: uppercase;
+}
+.nav-section-label:first-child {
+  padding-top: 4px;
+}
+.nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.nav-item:hover {
+  background: var(--surface-hover);
+  color: var(--text-1);
+}
+.nav-item.active {
+  background: var(--surface-2);
+  color: var(--text-1);
+  border-color: var(--border-strong);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.nav-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.nav-badge {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.nav-badge.accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+.sidebar-footer {
+  padding: 9px 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.core-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+}
+
+/* Área Principal & Topbar */
+.main-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+}
+.topbar {
+  height: var(--topbar-h);
+  flex-shrink: 0;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.topbar-left, .topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-1);
+  cursor: pointer;
+}
+body.mode-mobile .mobile-menu-btn {
+  display: inline-flex;
+}
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.breadcrumb-root { color: var(--text-3); }
+.breadcrumb-sep { color: var(--border-strong); }
+.breadcrumb-current { color: var(--text-1); font-weight: 700; }
+
+.cmd-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+.cmd-trigger:hover {
+  border-color: var(--border-strong);
+  color: var(--text-1);
+}
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  color: var(--text-2);
+}
+.sim-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  letter-spacing: 0.05em;
+}
+.live-clock {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Botões, Inputs, Tags, Toggles e Status Dots */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--text-3);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-sm { padding: 4px 9px; font-size: 11px; }
+.btn-xs { padding: 2px 7px; font-size: 11px; }
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.btn-ok {
+  background: var(--ok-muted);
+  border-color: var(--ok);
+  color: var(--ok);
+  font-weight: 600;
+}
+.btn-danger {
+  background: var(--err-muted);
+  border-color: var(--err);
+  color: var(--err);
+  font-weight: 600;
+}
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: transparent;
+  color: var(--text-1);
+}
+
+.input, .select {
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  padding: 5px 9px;
+  outline: none;
+}
+.input:focus, .select:focus {
+  border-color: var(--accent);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+}
+.tag-accent {
+  background: var(--accent-muted);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tag-ok {
+  background: var(--ok-muted);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.tag-warn {
+  background: var(--warn-muted);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.tag-err {
+  background: var(--err-muted);
+  border-color: var(--err);
+  color: var(--err);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--text-3);
+  display: inline-block;
+  flex-shrink: 0;
+}
+.status-dot.ok { background: var(--ok); }
+.status-dot.warn { background: var(--warn); }
+.status-dot.err { background: var(--err); }
+.status-dot.accent { background: var(--accent); }
+
+.toggle {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background 0.14s, border-color 0.14s;
+}
+.toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--text-2);
+  border-radius: 1px;
+  transition: transform 0.14s, background 0.14s;
+}
+.toggle.on {
+  background: var(--accent-muted);
+  border-color: var(--accent);
+}
+.toggle.on::after {
+  transform: translateX(16px);
+  background: var(--accent);
+}
+
+/* Barras de Seção, Toolbars, Abas e Estados Vazios */
+.section-bar {
+  padding: 8px var(--pad-x);
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.sim-notice {
+  padding: 7px var(--pad-x);
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.toolbar {
+  padding: 8px var(--pad-x);
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.tabs {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg);
+}
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.tab-btn:last-child { border-right: none; }
+.tab-btn:hover { background: var(--surface-hover); color: var(--text-1); }
+.tab-btn.active {
+  background: var(--surface-2);
+  color: var(--text-1);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.empty-state {
+  padding: 40px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--text-2);
+}
+
+/* Telemetria e Faixa de Presença (Início) */
+.telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-1);
+  flex-shrink: 0;
+}
+.telemetry-cell {
+  padding: var(--pad-y) var(--pad-x);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.telemetry-cell:last-child { border-right: none; }
+.telemetry-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+.telemetry-val {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.telemetry-sub {
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.presence-band {
+  padding: var(--pad-y) var(--pad-x);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.presence-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.presence-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.home-split {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  flex: 1;
+  min-height: 360px;
+}
+.home-col-left {
+  border-right: 1px solid var(--border);
+  min-width: 0;
+}
+.home-col-right {
+  min-width: 0;
+}
+
+/* Tabelas Técnicas, Progresso e Prioridade */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.tech-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.tech-table th {
+  text-align: left;
+  padding: 7px var(--pad-x);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-1);
+  white-space: nowrap;
+}
+.tech-table td {
+  padding: var(--pad-y) var(--pad-x);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.tech-table tbody tr:hover {
+  background: var(--surface-hover);
+}
+.tech-table tbody tr.selected {
+  background: var(--surface-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.progress-track {
+  flex: 1;
+  height: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  min-width: 56px;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+}
+.progress-fill.ok { background: var(--ok); }
+.progress-fill.err { background: var(--err); }
+
+.prio-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.prio-bar {
+  width: 3px;
+  background: var(--border-strong);
+}
+.prio-bar.on { background: var(--text-2); }
+.prio-bar.high { background: var(--warn); }
+.prio-bar.crit { background: var(--err); }
+
+/* Assistente */
+.assistant-layout {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+.assistant-sidebar {
+  border-right: 1px solid var(--border);
+  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.session-list {
+  flex: 1;
+  overflow-y: auto;
+}
+.session-item {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.session-item:hover { background: var(--surface-hover); }
+.session-item.active {
+  background: var(--surface-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.assistant-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.chat-feed {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.msg-user {
+  padding: 10px 14px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+}
+.msg-acc {
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--border-strong);
+}
+.msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  margin-bottom: 6px;
+}
+.sys-actions-box {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.sys-actions-head {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-1);
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+}
+.sys-action-row {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.sys-action-row:last-child { border-bottom: none; }
+.chat-composer {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.quick-cmds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.composer-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Master-Detail (Agentes & Tarefas) */
+.master-detail {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  flex: 1;
+  min-height: 360px;
+}
+.master-pane {
+  border-right: 1px solid var(--border);
+  overflow-x: auto;
+  min-width: 0;
+}
+.detail-pane {
+  padding: var(--pad-y) var(--pad-x);
+  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.kv-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.kv-cell {
+  padding: 8px 10px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.kv-cell:nth-child(2n) { border-right: none; }
+.kv-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 3px;
+}
+.kv-val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+.console-box {
+  padding: 10px 12px;
+  background: #0B0D0F;
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #C7D0DA;
+  line-height: 1.6;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  background: var(--bg);
+  font-size: 12px;
+}
+.step-row:last-child { border-bottom: 1px solid var(--border); }
+
+/* Executor PC & Código */
+.executor-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  border-bottom: 1px solid var(--border);
+}
+.executor-panel {
+  padding: 14px var(--pad-x);
+  border-right: 1px solid var(--border);
+}
+.executor-panel:last-child { border-right: none; }
+.code-block {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #0B0D0F;
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #E5E9F0;
+  overflow-x: auto;
+}
+
+/* Automações — Diagrama de Fluxo */
+.flow-diagram {
+  padding: 16px var(--pad-x);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow-x: auto;
+}
+.flow-node {
+  flex: 1;
+  min-width: 190px;
+  padding: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  transition: border-color 0.2s, background 0.2s;
+}
+.flow-node.active-step {
+  border-color: var(--accent);
+  background: var(--accent-muted);
+}
+.flow-node.done-step {
+  border-color: var(--ok);
+}
+.flow-connector {
+  width: 28px;
+  height: 2px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+.flow-connector.lit { background: var(--accent); }
+
+/* PhoneBox */
+.phonebox-layout {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  flex: 1;
+  min-height: 420px;
+}
+.phonebox-config {
+  padding: 16px var(--pad-x);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.phonebox-stage {
+  padding: 16px;
+  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.phone-chassis {
+  width: 276px;
+  background: #0C0E10;
+  border: 2px solid #2F363F;
+  border-radius: 14px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #F2F4F0;
+}
+.phone-statusbar {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: #939CA6;
+  padding: 0 4px;
+}
+.phone-screen {
+  min-height: 300px;
+  background: #14171B;
+  border: 1px solid #262B33;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.phone-widget {
+  padding: 8px;
+  background: #1B1F25;
+  border: 1px solid #2A3039;
+}
+.phone-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.phone-pages-nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.phone-page-btn {
+  padding: 5px 4px;
+  background: #1B1F25;
+  border: 1px solid #2A3039;
+  color: #939CA6;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  cursor: pointer;
+}
+.phone-page-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+
+/* Aprovações & Atividade */
+.approval-item {
+  padding: 14px var(--pad-x);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.timeline-row {
+  padding: 9px var(--pad-x);
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 72px 104px 136px 1fr;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+}
+
+/* Configurações & Sobre */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  flex: 1;
+  min-height: 380px;
+}
+.settings-nav {
+  padding: 10px;
+  border-right: 1px solid var(--border);
+  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settings-body {
+  padding: 18px 24px;
+  max-width: 740px;
+}
+.setting-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.about-hero {
+  padding: 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-1);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.about-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  flex: 1;
+}
+.about-col {
+  padding: 20px 24px;
+  border-right: 1px solid var(--border);
+}
+.about-col:last-child { border-right: none; }
+
+/* Gaveta de Notificações, Modais e Toasts */
+.notif-drawer {
+  position: fixed;
+  top: var(--topbar-h);
+  right: 0;
+  width: 320px;
+  height: calc(100vh - var(--topbar-h));
+  background: var(--surface-1);
+  border-left: 1px solid var(--border-strong);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.18s ease;
+}
+.notif-drawer.open { transform: translateX(0); }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+  z-index: 80;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: min(500px, 100%);
+  max-height: 90%;
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modal-head {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.modal-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.modal-body {
+  padding: 14px;
+  overflow-y: auto;
+}
+.modal-foot {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.toast-stack {
+  position: fixed;
+  bottom: 14px;
+  right: 14px;
+  width: 290px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 90;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: relative;
+  overflow: hidden;
+}
+.toast.ok { border-left-color: var(--ok); }
+.toast.warn { border-left-color: var(--warn); }
+.toast.err { border-left-color: var(--err); }
+.toast-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--border-strong);
+  animation: toastDrain 4s linear forwards;
+}
+@keyframes toastDrain {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+
+@media (max-width: 900px) {
+  body.mode-desktop .sidebar {
+    position: fixed;
+    top: 41px;
+    bottom: 0;
+    left: 0;
+    transform: translateX(-100%);
+  }
+  body.mode-desktop .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+  body.mode-desktop .mobile-menu-btn {
+    display: inline-flex;
+  }
+  .telemetry-strip,
+  .home-split,
+  .assistant-layout,
+  .master-detail,
+  .executor-grid,
+  .phonebox-layout,
+  .settings-layout,
+  .about-grid {
+    grid-template-columns: 1fr;
+  }
+  .timeline-row {
+    grid-template-columns: 64px 90px 1fr;
+  }
+  .timeline-row .tl-origin {
+    display: none !important;
+  }
+}
+</style>
 </head>
-<body>
-  <div id="sessionGate" class="visible">
-    <form class="session-panel" id="sessionForm">
-      <h2>Acesso ao Agent Control Center</h2>
-      <p>Informe a chave configurada no servidor. Ela será trocada por uma sessão temporária protegida e não ficará disponível ao JavaScript após o login.</p>
-      <input id="sessionKey" type="password" autocomplete="current-password" placeholder="Chave de acesso" required />
-      <button type="submit">ENTRAR</button>
-      <div id="sessionError" role="status"></div>
-    </form>
+<body class="mode-desktop">
+
+<!-- BARRA EXTERNA DO SIMULADOR (CONTROLES DE TESTE + ALTERNÂNCIA MOBILE/DESKTOP) -->
+<div class="sim-bar" id="simBar">
+  <div class="sim-bar-group">
+    <span class="tag tag-accent">SIMULADOR ACC</span>
+    <span class="sim-hint" id="simHint">Arraste lateralmente na tela ou use os botões ← →</span>
   </div>
-  <div class="screen">
-    <div class="topbar">
-      <button class="pill" id="voiceBtn" onclick="toggleVoice(event)">
-        <span class="dot"></span>
-        <span id="voiceLabel">VOZ JARVIS: OFF</span>
+  <div class="sim-bar-group">
+    <button class="btn btn-xs" onclick="stepRoute(-1)" title="Sessão anterior (Seta Esquerda)">← Anterior</button>
+    <button class="btn btn-xs" onclick="stepRoute(1)" title="Próxima sessão (Seta Direita)">Próxima →</button>
+    <button class="btn btn-xs btn-primary" id="modeToggleBtn" onclick="toggleViewportMode()">Modo Desktop / Tela Cheia</button>
+  </div>
+</div>
+
+<!-- PALCO DO DISPOSITIVO -->
+<div class="device-stage">
+  <div class="device-chassis">
+    <div class="app-shell" id="appShell">
+      <!-- BACKDROP DO MENU RETRÁTIL -->
+      <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
+
+      <!-- SIDEBAR GLOBAL / DRAWER RETRÁTIL -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-lockup" onclick="navigate('inicio');closeDrawer()">
+            <svg class="acc-emblem" id="brandEmblem" width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M2 8V2H8M16 2H22V8M22 16V22H16M8 22H2V16" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+              <path class="acc-core" d="M12 7L17 12L12 17L7 12Z" fill="var(--accent)"/>
+            </svg>
+            <div>
+              <div class="brand-name">ACC</div>
+              <div class="brand-sub">CONTROL CENTER</div>
+            </div>
+          </div>
+          <button class="btn btn-xs" onclick="closeDrawer()" id="closeDrawerBtn" title="Recolher menu">←</button>
+        </div>
+
+        <nav class="sidebar-nav" id="sidebarNav"></nav>
+
+        <div class="sidebar-footer">
+          <div class="core-status">
+            <span class="status-dot ok" id="coreStatusDot"></span>
+            <span id="coreStatusText">NÚCLEO ATIVO</span>
+          </div>
+          <span class="mono text-3" style="font-size:10px;">LOCAL</span>
+        </div>
+      </aside>
+
+      <!-- BOTÃO PUXADOR (PULL-TAB) NA BORDA ESQUERDA -->
+      <button class="menu-pull-tab" id="menuPullTab" onclick="toggleDrawer()" aria-label="Puxar menu lateral" title="Puxar menu lateral">
+        <span class="pull-grip"></span>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
       </button>
-      <button class="pill" onclick="toggleDrawer()">
-        <span id="agentCount">0 AGENTES</span> • REGRAS & LOGS
-      </button>
-    </div>
 
-    <div class="matrix-stage" onclick="startListening()">
-      <canvas id="ledMatrix" width="960" height="480"></canvas>
-      <div class="caption">
-        <div class="cap-main" id="capMain">SISTEMA AUTÔNOMO ATIVO</div>
-        <div class="cap-sub" id="capSub">Toque na matriz LED para falar com Jarvis</div>
+      <!-- ÁREA PRINCIPAL -->
+      <div class="main-area">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="mobile-menu-btn" onclick="toggleDrawer()" aria-label="Menu">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+            </button>
+            <div class="breadcrumb">
+              <span class="breadcrumb-root">ACC</span>
+              <span class="breadcrumb-sep">/</span>
+              <span class="breadcrumb-current" id="topbarTitle">INÍCIO</span>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <button class="cmd-trigger" onclick="openCommandPalette()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+              <span>Buscar ou comandar...</span>
+              <span class="kbd">Ctrl+K</span>
+            </button>
+            <span class="sim-badge" title="Todos os dados e integrações são simulados localmente">SIMULAÇÃO LOCAL</span>
+            <span class="live-clock" id="liveClock">00:00:00</span>
+            <button class="btn btn-sm" onclick="toggleNotifDrawer()" id="notifBtn" title="Notificações">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="mono" id="notifCount">0</span>
+            </button>
+          </div>
+        </header>
+
+        <main class="view-container" id="viewContainer"></main>
       </div>
-    </div>
 
-    <div class="alert-card" id="alertCard">
-      <div class="alert-head"><span id="alertBadge">AUTORIZAÇÃO</span><span id="alertAgent">AGENTE</span></div>
-      <div class="alert-title" id="alertTitle">—</div>
-      <div class="alert-reason" id="alertReason">—</div>
-      <div class="btn-row" id="alertActions"></div>
+      <!-- INDICADOR FLUTUANTE ARREDONDADO DE SESSÕES (CAROUSEL HUD) -->
+      <div class="swipe-hud" id="swipeHud" aria-live="polite"></div>
+
+      <!-- GAVETA DE NOTIFICAÇÕES -->
+      <aside class="notif-drawer" id="notifDrawer">
+        <div class="modal-head">
+          <span class="modal-title">NOTIFICAÇÕES</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-xs" onclick="clearNotifications()">Limpar</button>
+            <button class="btn btn-xs" onclick="toggleNotifDrawer()">Fechar</button>
+          </div>
+        </div>
+        <div id="notifList" style="flex:1;overflow-y:auto;"></div>
+      </aside>
+
+      <!-- MODAL GENÉRICO -->
+      <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+        <div class="modal-box" id="modalBox">
+          <div class="modal-head">
+            <span class="modal-title" id="modalTitle">MODAL</span>
+            <button class="btn btn-xs" onclick="closeModal()">ESC</button>
+          </div>
+          <div class="modal-body" id="modalBody"></div>
+          <div class="modal-foot" id="modalFoot"></div>
+        </div>
+      </div>
+
+      <!-- STACK DE TOASTS -->
+      <div class="toast-stack" id="toastStack"></div>
     </div>
   </div>
+</div>
 
-  <div class="drawer" id="drawer">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <strong style="font-size:13px">Governança Autônoma & Auditoria</strong>
-      <button class="pill" onclick="toggleDrawer()">Fechar</button>
+<script>
+/* ==========================================================================
+   ÍCONES SVG INLINE (GEOMÉTRICOS, 1.5px, SEM EMOJIS)
+   ========================================================================== */
+const ICONS = {
+  inicio: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="5"/><rect x="13" y="10" width="8" height="11"/><rect x="3" y="13" width="8" height="8"/></svg>',
+  assistente: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><path d="M4 5h16v11H8l-4 4V5z"/><path d="M9 10h6M9 13h4"/></svg>',
+  agentes: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><rect x="3" y="4" width="7" height="7"/><rect x="14" y="4" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 17.5h7M17.5 14v7"/></svg>',
+  tarefas: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><path d="M9 6h12M9 12h12M9 18h12"/><rect x="3" y="4.5" width="3" height="3"/><rect x="3" y="10.5" width="3" height="3"/><rect x="3" y="16.5" width="3" height="3"/></svg>',
+  executor: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><rect x="2" y="4" width="20" height="16"/><path d="M6 9l3 3-3 3M12 15h6"/></svg>',
+  automacoes: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><rect x="2" y="9" width="5" height="6"/><rect x="9.5" y="9" width="5" height="6"/><rect x="17" y="9" width="5" height="6"/><path d="M7 12h2.5M14.5 12H17"/></svg>',
+  phonebox: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><rect x="6" y="2" width="12" height="20"/><path d="M10 18h4M6 6h12"/></svg>',
+  aprovacoes: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>',
+  atividade: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>',
+  configuracoes: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>',
+  sobre: '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"><rect x="3" y="3" width="18" height="18"/><path d="M12 11v6M12 7h.01"/></svg>'
+};
+
+/* ==========================================================================
+   LOGOS VETORIAIS SVG FLAT DOS AGENTES (BRAND & MONOCROMÁTICO TÉCNICO)
+   ========================================================================== */
+function getAgentLogoSvg(nameOrKey, size = 16, withBadge = false) {
+  const key = String(nameOrKey || '').toLowerCase();
+  const label = String(nameOrKey || 'Agente');
+  let file = '';
+
+  if (key.includes('claude')) file = 'claude.svg';
+  else if (key.includes('gemini')) file = 'gemini.svg';
+  else if (key.includes('codex') || key.includes('openai')) file = 'openai.svg';
+  else if (key.includes('cursor')) file = 'cursor.svg';
+  else if (key.includes('opencode')) file = 'opencode.svg';
+  else if (key.includes('copilot')) file = 'copilot.svg';
+
+  const displaySize = withBadge ? Math.max(size, 22) : size;
+  const logo = file
+    ? `<img class="agent-logo-img agent-logo-${key.includes('claude') ? 'claude' : key.includes('gemini') ? 'gemini' : key.includes('copilot') ? 'copilot' : 'mono'}" src="/assets/brands/${file}" width="${displaySize}" height="${displaySize}" alt="${escapeHtml(label)}" loading="eager" decoding="async">`
+    : `<span class="agent-logo-fallback" style="width:${displaySize}px;height:${displaySize}px;font-size:${Math.max(8, Math.round(displaySize * 0.42))}px;" aria-label="${escapeHtml(label)}">${key.includes('acc') ? 'ACC' : escapeHtml(label.slice(0, 2).toUpperCase())}</span>`;
+
+  if (withBadge) {
+    const box = displaySize + 10;
+    return `<span class="agent-logo-badge" style="width:${box}px;height:${box}px;">${logo}</span>`;
+  }
+  return logo;
+}
+
+/* ==========================================================================
+   ESTADO CENTRALIZADO REATIVO (DADOS SIMULADOS LOCAIS)
+   ========================================================================== */
+function createInitialState() {
+  return {
+    route: 'inicio',
+    settingsSection: 'geral',
+    settings: {
+      theme: 'dark',
+      accent: 'orange',
+      density: 'default',
+      logoStyle: 'brand',
+      supervisedMode: true,
+      autoStart: true,
+      confirmSensitive: true,
+      localOnlyLogs: true,
+      phoneAutoSync: true,
+      logLevel: 'INFO',
+      permFS: true,
+      permShell: true,
+      permNet: false,
+      integrations: {
+        'Claude Code': true,
+        'Codex': true,
+        'Gemini': true,
+        'OpenCode': true,
+        'Cursor': true
+      }
+    },
+    system: {
+      status: 'OPERACIONAL',
+      cpu: 24,
+      ram: 48,
+      disk: 62,
+      focusApp: 'VS Code — acc-core',
+      presenceMsg: 'Coordenando 2 agentes ativos, monitorando fila de tarefas e aguardando 2 confirmações humanas.'
+    },
+    agents: [
+      {
+        id: 'AG-01',
+        name: 'Claude Code',
+        role: 'Refatoração de API',
+        tool: 'Claude Code CLI (Simulado)',
+        status: 'trabalhando',
+        activity: 'Refatorando endpoints /v2/sessions e validando tipagem',
+        cpu: 14,
+        mem: '410 MB',
+        session: 'SES-881',
+        taskId: 'TSK-104',
+        logs: [
+          '14:18:02 [INFO] Analisando 14 arquivos em src/api/v2/',
+          '14:19:15 [OK] Middleware de autenticação atualizado',
+          '14:21:40 [RUN] Executando validação de contratos...'
+        ]
+      },
+      {
+        id: 'AG-02',
+        name: 'Codex',
+        role: 'Suíte de Testes',
+        tool: 'Codex Runner (Simulado)',
+        status: 'trabalhando',
+        activity: 'Executando testes de integração (42/58 concluídos)',
+        cpu: 18,
+        mem: '520 MB',
+        session: 'SES-882',
+        taskId: 'TSK-105',
+        logs: [
+          '14:15:10 [INFO] Iniciando suíte integration.spec.ts',
+          '14:20:01 [OK] 42 testes aprovados sem regressão'
+        ]
+      },
+      {
+        id: 'AG-03',
+        name: 'Gemini',
+        role: 'Análise de Especificação',
+        tool: 'Gemini CLI (Simulado)',
+        status: 'pausado',
+        activity: 'Pausado pelo usuário após indexar RFC-019',
+        cpu: 0,
+        mem: '128 MB',
+        session: 'SES-879',
+        taskId: 'TSK-106',
+        logs: [
+          '13:52:11 [INFO] Leitura completa de docs/rfc-019.md',
+          '14:00:00 [WARN] Execução pausada manualmente'
+        ]
+      },
+      {
+        id: 'AG-04',
+        name: 'OpenCode',
+        role: 'Migração de Schema',
+        tool: 'OpenCode Agent (Simulado)',
+        status: 'aguardando_aprovacao',
+        activity: 'Aguardando aprovação para executar migração 004_indices.sql',
+        cpu: 2,
+        mem: '215 MB',
+        session: 'SES-884',
+        taskId: 'TSK-107',
+        logs: [
+          '14:12:00 [INFO] Diff de schema gerado com sucesso',
+          '14:12:05 [WAIT] Ação sensível bloqueada — aguardando confirmação humana'
+        ]
+      },
+      {
+        id: 'AG-05',
+        name: 'Cursor',
+        role: 'Auditoria de Interface',
+        tool: 'Cursor Background (Simulado)',
+        status: 'erro',
+        activity: 'Falha ao resolver dependência local em ui/tokens.json',
+        cpu: 0,
+        mem: '190 MB',
+        session: 'SES-875',
+        taskId: 'TSK-108',
+        logs: [
+          '13:40:12 [INFO] Verificando contraste e tokens CSS',
+          '13:41:09 [ERR] ENOENT: ui/tokens.json não encontrado no workspace'
+        ]
+      }
+    ],
+    selectedAgentId: 'AG-01',
+    agentFilter: 'todos',
+    agentSearch: '',
+
+    tasks: [
+      {
+        id: 'TSK-104', title: 'Refatorar camada de autenticação v2', priority: 'alta',
+        agent: 'Claude Code', status: 'andamento', progress: 68, duration: '14m 20s',
+        steps: [
+          { t: 'Mapear rotas legadas', done: true },
+          { t: 'Aplicar validação de tokens', done: true },
+          { t: 'Atualizar testes unitários', done: false }
+        ]
+      },
+      {
+        id: 'TSK-105', title: 'Executar suíte completa de integração', priority: 'media',
+        agent: 'Codex', status: 'andamento', progress: 72, duration: '09m 12s',
+        steps: [
+          { t: 'Subir banco em memória simulado', done: true },
+          { t: 'Rodar 58 casos de integração', done: false }
+        ]
+      },
+      {
+        id: 'TSK-106', title: 'Consolidar resumo técnico da RFC-019', priority: 'baixa',
+        agent: 'Gemini', status: 'fila', progress: 25, duration: '03m 05s',
+        steps: [
+          { t: 'Indexar documento principal', done: true },
+          { t: 'Gerar matriz de requisitos', done: false }
+        ]
+      },
+      {
+        id: 'TSK-107', title: 'Aplicar migração 004_indices.sql', priority: 'critica',
+        agent: 'OpenCode', status: 'fila', progress: 40, duration: '02m 45s',
+        steps: [
+          { t: 'Validar script SQL', done: true },
+          { t: 'Aguardar aprovação humana', done: false },
+          { t: 'Aplicar no banco local', done: false }
+        ]
+      },
+      {
+        id: 'TSK-108', title: 'Auditoria de contraste e tokens CSS', priority: 'media',
+        agent: 'Cursor', status: 'falha', progress: 35, duration: '01m 50s',
+        steps: [
+          { t: 'Ler arquivo ui/tokens.json', done: false }
+        ]
+      },
+      {
+        id: 'TSK-103', title: 'Organizar logs arquivados da semana', priority: 'baixa',
+        agent: 'ACC Core', status: 'concluida', progress: 100, duration: '00m 42s',
+        steps: [
+          { t: 'Compactar arquivos .log antigos', done: true },
+          { t: 'Mover para /archive/2026-W49', done: true }
+        ]
+      }
+    ],
+    selectedTaskId: 'TSK-104',
+    taskFilter: 'todas',
+    taskPrioFilter: 'todas',
+    taskSearch: '',
+
+    approvals: [
+      {
+        id: 'APR-01',
+        agentId: 'AG-04',
+        agentName: 'OpenCode',
+        risk: 'ALTO',
+        title: 'Executar migração de índices no banco local',
+        context: 'O agente concluiu o diff do schema e solicita permissão para alterar 3 tabelas no ambiente local simulado.',
+        command: 'sql-migrate apply --env=local --file=migrations/004_indices.sql --lock-timeout=5s',
+        time: '14:12:05',
+        status: 'pendente'
+      },
+      {
+        id: 'APR-02',
+        agentId: 'AG-01',
+        agentName: 'Claude Code',
+        risk: 'MEDIO',
+        title: 'Substituir arquivo de configuração de rotas',
+        context: 'Alteração estrutural em config/routes.manifest.json com backup automático prévio.',
+        command: 'acc-fs write --backup config/routes.manifest.json',
+        time: '14:20:18',
+        status: 'pendente'
+      }
+    ],
+    approvalHistory: [
+      {
+        id: 'APR-00',
+        agentName: 'Codex',
+        risk: 'BAIXO',
+        title: 'Criar diretório temporário para cobertura de testes',
+        command: 'mkdir -p .tmp/coverage-report',
+        time: '13:45:00',
+        decision: 'APROVADO'
+      }
+    ],
+    approvalTab: 'pendentes',
+
+    chatSessions: [
+      {
+        id: 'CHAT-01',
+        title: 'Orquestração de Sprint Local',
+        updated: '14:21',
+        messages: [
+          {
+            role: 'user',
+            time: '14:16:10',
+            mode: 'Orquestrador',
+            text: 'Verifique o estado dos agentes e priorize a refatoração da API.'
+          },
+          {
+            role: 'acc',
+            time: '14:16:12',
+            text: 'Diagnóstico concluído. Mantive Claude Code e Codex em execução prioritária. OpenCode está retido aguardando sua aprovação para migração SQL, e Cursor registrou erro de arquivo ausente.',
+            actions: [
+              { label: 'Inspecionar pool de 5 agentes locais', ms: '18ms', status: 'OK' },
+              { label: 'Elevar prioridade de TSK-104 (Claude Code)', ms: '12ms', status: 'OK' },
+              { label: 'Sinalizar pendência APR-01 no painel', ms: '6ms', status: 'OK' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'CHAT-02',
+        title: 'Limpeza de Workspace',
+        updated: '11:30',
+        messages: [
+          {
+            role: 'user',
+            time: '11:28:04',
+            mode: 'Comando Direto',
+            text: 'Organizar arquivos antigos de log na pasta do projeto.'
+          },
+          {
+            role: 'acc',
+            time: '11:28:06',
+            text: 'Logs anteriores a 7 dias foram arquivados em /archive/2026-W49 (simulação local).',
+            actions: [
+              { label: 'Varrer ./logs/*.log (14 arquivos)', ms: '31ms', status: 'OK' },
+              { label: 'Mover para ./archive/2026-W49', ms: '24ms', status: 'OK' }
+            ]
+          }
+        ]
+      }
+    ],
+    activeChatId: 'CHAT-01',
+    chatMode: 'Orquestrador',
+    chatTargetAgent: 'ACC Core',
+    chatProcessing: false,
+    chatSearch: '',
+
+    executor: {
+      status: 'PRONTO',
+      emergencyStopped: false,
+      runningSteps: [],
+      history: [
+        { id: 'CMD-402', time: '14:10:02', input: 'Abrir terminal no diretório do projeto', risk: 'BAIXO', status: 'CONCLUIDO' },
+        { id: 'CMD-401', time: '13:55:19', input: 'Organizar capturas de tela por data', risk: 'BAIXO', status: 'CONCLUIDO' }
+      ]
+    },
+
+    automations: [
+      {
+        id: 'AUT-01',
+        name: 'Pausar agentes em carga crítica de CPU',
+        active: true,
+        agent: 'ACC Core',
+        trigger: 'CPU do host > 85% por 30s',
+        condition: 'Modo Supervisionado ativo',
+        action: 'Pausar agentes de baixa prioridade e notificar',
+        runs: 4
+      },
+      {
+        id: 'AUT-02',
+        name: 'Organização diária de Downloads',
+        active: true,
+        agent: 'OpenCode',
+        trigger: 'Agendamento diário às 18:00',
+        condition: 'Mais de 10 arquivos soltos',
+        action: 'Classificar por extensão via Executor PC',
+        runs: 12
+      },
+      {
+        id: 'AUT-03',
+        name: 'Alerta PhoneBox para erro de agente',
+        active: false,
+        agent: 'Cursor',
+        trigger: 'Estado de agente alterado para ERRO',
+        condition: 'PhoneBox conectado',
+        action: 'Enviar alerta prioritário para tela do celular',
+        runs: 2
+      }
+    ],
+    automationFilter: 'todas',
+    simulatingAutoId: null,
+    simulatingStage: -1,
+    automationLogs: [
+      { time: '14:00:00', auto: 'Organização diária de Downloads', result: 'OK — 14 arquivos classificados (simulado)' },
+      { time: '12:18:44', auto: 'Pausar agentes em carga crítica de CPU', result: 'OK — Nenhuma ação necessária (CPU 41%)' }
+    ],
+
+    phonebox: {
+      connected: true,
+      connectionType: 'USB-C Local (Simulado)',
+      battery: 88,
+      layout: 'grid',
+      activePage: 0,
+      pages: ['01. Controle', '02. Agentes', '03. Aprovações'],
+      widgets: {
+        telemetry: true,
+        quickControls: true,
+        agentMonitor: true,
+        notifications: true
+      },
+      focusMode: false
+    },
+
+    activity: [
+      { time: '14:21:40', cat: 'agentes', origin: 'Claude Code', msg: 'Iniciou validação de contratos em src/api/v2/' },
+      { time: '14:20:18', cat: 'aprovacoes', origin: 'Claude Code', msg: 'Nova solicitação APR-02: substituir config/routes.manifest.json' },
+      { time: '14:12:05', cat: 'aprovacoes', origin: 'OpenCode', msg: 'Ação sensível retida (APR-01) aguardando aprovação humana' },
+      { time: '14:10:02', cat: 'executor', origin: 'Executor PC', msg: 'Comando executado: Abrir terminal no diretório do projeto' },
+      { time: '14:00:00', cat: 'automacoes', origin: 'AUT-02', msg: 'Fluxo de organização de Downloads concluído' },
+      { time: '13:41:09', cat: 'erros', origin: 'Cursor', msg: 'Erro ENOENT: ui/tokens.json não encontrado' },
+      { time: '13:30:00', cat: 'estado', origin: 'ACC Core', msg: 'Sessão de simulação local inicializada com sucesso' }
+    ],
+    activityFilter: 'todos',
+    activitySearch: '',
+
+    notifications: [
+      { id: 'N-1', time: '14:20', title: 'Aprovação pendente (APR-02)', body: 'Claude Code solicitou alteração em routes.manifest.json', type: 'warn' },
+      { id: 'N-2', time: '13:41', title: 'Erro no agente Cursor', body: 'Arquivo ui/tokens.json não encontrado no workspace.', type: 'err' }
+    ]
+  };
+}
+
+let STATE = createInitialState();
+
+/* ==========================================================================
+   UTILITÁRIOS GLOBAIS
+   ========================================================================== */
+function nowTime() {
+  const d = new Date();
+  return d.toTimeString().slice(0, 8);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function logActivity(cat, origin, msg) {
+  STATE.activity.unshift({ time: nowTime(), cat, origin, msg });
+  if (STATE.activity.length > 80) STATE.activity.pop();
+}
+
+function pushNotification(title, body, type = 'accent') {
+  STATE.notifications.unshift({
+    id: 'N-' + Date.now(),
+    time: nowTime().slice(0, 5),
+    title, body, type
+  });
+  updateNotifBadge();
+  showToast(title, body, type);
+}
+
+function showToast(title, body, type = 'accent') {
+  const stack = document.getElementById('toastStack');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type === 'accent' ? '' : type);
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <strong style="font-size:12px;">${escapeHtml(title)}</strong>
+      <button class="btn btn-xs btn-ghost" onclick="this.closest('.toast').remove()">×</button>
     </div>
-    <div class="stats">
-      <div class="stat"><b id="sAgents">0</b><span>Agentes</span></div>
-      <div class="stat"><b id="sAuto">0</b><span>Auto-Aprovadas</span></div>
-      <div class="stat"><b id="sCrit">0</b><span>Escaladas</span></div>
-    </div>
-    <div class="policy-box">
-      <div style="color:#a1a1aa">Limite Auto-Aprovação (R$) e Palavras Críticas:</div>
-      <div class="policy-row">
-        <input type="number" id="polLimit" step="10" placeholder="100" style="max-width:95px" />
-        <input type="text" id="polKeywords" placeholder="pix, deploy, deletar..." />
-        <button class="pill active" onclick="savePolicyUI()">Salvar</button>
+    <div style="font-size:11px;color:var(--text-2);">${escapeHtml(body)}</div>
+    <div class="toast-bar"></div>
+  `;
+  stack.appendChild(el);
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 4100);
+}
+
+function updateNotifBadge() {
+  document.getElementById('notifCount').textContent = STATE.notifications.length;
+  const list = document.getElementById('notifList');
+  if (!STATE.notifications.length) {
+    list.innerHTML = '<div class="empty-state"><div class="mono text-3">NENHUMA NOTIFICAÇÃO</div></div>';
+    return;
+  }
+  list.innerHTML = STATE.notifications.map(n => `
+    <div style="padding:12px 14px;border-bottom:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+        <span class="tag ${n.type === 'err' ? 'tag-err' : n.type === 'warn' ? 'tag-warn' : 'tag-accent'}">${escapeHtml(n.title)}</span>
+        <span class="mono text-3" style="font-size:10px;">${n.time}</span>
       </div>
+      <div style="font-size:12px;color:var(--text-2);">${escapeHtml(n.body)}</div>
     </div>
-    <div class="feed" id="feedList"></div>
-  </div>
+  `).join('');
+}
 
-  <script>
-    const COLS = 48, ROWS = 24;
-    const canvas = document.getElementById("ledMatrix");
-    const ctx = canvas.getContext("2d");
+function toggleNotifDrawer() {
+  document.getElementById('notifDrawer').classList.toggle('open');
+  updateNotifBadge();
+}
 
-    const PALETTES = {
-      idle:      { main: "#00e5ff", core: "#d8fbff", glow: "rgba(0,229,255,0.45)" },
-      auto:      { main: "#00ff9d", core: "#dcfff0", glow: "rgba(0,255,157,0.55)" },
-      approval:  { main: "#ffaa00", core: "#fff2cc", glow: "rgba(255,170,0,0.65)" },
-      error:     { main: "#ff2a4b", core: "#ffd6dc", glow: "rgba(255,42,75,0.65)" },
-      listening: { main: "#a855f7", core: "#f3e8ff", glow: "rgba(168,85,247,0.65)" }
-    };
+function clearNotifications() {
+  STATE.notifications = [];
+  updateNotifBadge();
+}
 
-    let mode = "idle";
-    let speaking = false;
-    let gazeX = 0, gazeY = 0, targetX = 0, targetY = 0;
-    let blinkAmt = 0;
-    let eyeMood = "normal";
-    let state = { agents: [], approvals: [], events: [] };
-    let voiceEnabled = false;
-    let lastSpokenId = null;
-    let autoTimer = null;
+function toggleMobileSidebar() {
+  toggleDrawer();
+}
 
-    let sessionReady = false;
-    const nativeFetch = window.fetch.bind(window);
+/* ==========================================================================
+   CONTROLE DO SIMULADOR MOBILE HORIZONTAL, DRAWER, SWIPE E CAROUSEL HUD
+   ========================================================================== */
+const ROUTE_ORDER = [
+  { id: 'inicio', label: 'Início' },
+  { id: 'assistente', label: 'Assistente' },
+  { id: 'agentes', label: 'Agentes' },
+  { id: 'tarefas', label: 'Tarefas' },
+  { id: 'executor', label: 'Executor PC' },
+  { id: 'automacoes', label: 'Automações' },
+  { id: 'phonebox', label: 'PhoneBox' },
+  { id: 'aprovacoes', label: 'Aprovações' },
+  { id: 'atividade', label: 'Atividade' },
+  { id: 'configuracoes', label: 'Configurações' },
+  { id: 'sobre', label: 'Sobre' }
+];
 
-    function showAuthGate(message = "") {
-      sessionReady = false;
-      document.getElementById("sessionGate").classList.add("visible");
-      document.getElementById("sessionError").textContent = message;
+let VIEWPORT_MODE = 'desktop'; // 'mobile' | 'desktop'
+let hudHideTimer = null;
+
+function toggleViewportMode() {
+  VIEWPORT_MODE = VIEWPORT_MODE === 'mobile' ? 'desktop' : 'mobile';
+  document.body.classList.toggle('mode-mobile', VIEWPORT_MODE === 'mobile');
+  document.body.classList.toggle('mode-desktop', VIEWPORT_MODE === 'desktop');
+  const btn = document.getElementById('modeToggleBtn');
+  if (btn) {
+    btn.textContent = VIEWPORT_MODE === 'mobile'
+      ? 'Modo Desktop / Tela Cheia'
+      : 'Modo Mobile Horizontal (Simulador)';
+  }
+  closeDrawer();
+  renderAll();
+}
+
+function openDrawer() {
+  document.getElementById('sidebar').classList.add('drawer-open', 'mobile-open');
+  document.getElementById('drawerBackdrop').classList.add('open');
+}
+
+function closeDrawer() {
+  document.getElementById('sidebar').classList.remove('drawer-open', 'mobile-open');
+  document.getElementById('drawerBackdrop').classList.remove('open');
+}
+
+function toggleDrawer() {
+  const sb = document.getElementById('sidebar');
+  if (sb.classList.contains('drawer-open') || sb.classList.contains('mobile-open')) {
+    closeDrawer();
+  } else {
+    openDrawer();
+  }
+}
+
+function renderSwipeHud(previewOffset = 0) {
+  const hud = document.getElementById('swipeHud');
+  if (!hud) return;
+  const idx = ROUTE_ORDER.findIndex(r => r.id === STATE.route);
+  const total = ROUTE_ORDER.length;
+  const getAt = (offset) => ROUTE_ORDER[(idx + offset + total) % total];
+
+  const prev2 = getAt(-2);
+  const prev1 = getAt(-1);
+  const curr = getAt(0);
+  const next1 = getAt(1);
+  const next2 = getAt(2);
+
+  hud.innerHTML = `
+    <button class="hud-slot far" onclick="navigate('${prev2.id}', 'prev', true)" title="${prev2.label}">${ICONS[prev2.id]}</button>
+    <button class="hud-slot near" onclick="navigate('${prev1.id}', 'prev', true)" title="${prev1.label}">${ICONS[prev1.id]}</button>
+    <span class="hud-sep"></span>
+    <div class="hud-slot current" style="transform:translateX(${Math.max(-10, Math.min(10, previewOffset))}px);">
+      ${ICONS[curr.id]}
+      <span>${curr.label}</span>
+    </div>
+    <span class="hud-sep"></span>
+    <button class="hud-slot near" onclick="navigate('${next1.id}', 'next', true)" title="${next1.label}">${ICONS[next1.id]}</button>
+    <button class="hud-slot far" onclick="navigate('${next2.id}', 'next', true)" title="${next2.label}">${ICONS[next2.id]}</button>
+  `;
+}
+
+function showSwipeHud(duration = 1800, previewOffset = 0) {
+  renderSwipeHud(previewOffset);
+  const hud = document.getElementById('swipeHud');
+  if (!hud) return;
+  hud.classList.add('visible');
+  if (hudHideTimer) clearTimeout(hudHideTimer);
+  if (duration > 0) {
+    hudHideTimer = setTimeout(() => {
+      hud.classList.remove('visible');
+    }, duration);
+  }
+}
+
+function stepRoute(delta) {
+  const idx = ROUTE_ORDER.findIndex(r => r.id === STATE.route);
+  const total = ROUTE_ORDER.length;
+  const nextIdx = (idx + delta + total) % total;
+  navigate(ROUTE_ORDER[nextIdx].id, delta > 0 ? 'next' : 'prev', true);
+}
+
+function initGestureNavigation() {
+  const vc = document.getElementById('viewContainer');
+  const pullTab = document.getElementById('menuPullTab');
+  if (!vc) return;
+
+  let startX = 0, startY = 0, tracking = false, isHorizontal = false;
+
+  vc.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (e.target.closest('input, textarea, select, button, a, .table-wrap, .flow-diagram')) return;
+    startX = e.clientX;
+    startY = e.clientY;
+    tracking = true;
+    isHorizontal = false;
+  });
+
+  vc.addEventListener('pointermove', (e) => {
+    if (!tracking) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (!isHorizontal) {
+      if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        isHorizontal = true;
+      } else if (Math.abs(dy) > 16) {
+        tracking = false;
+        return;
+      }
     }
-
-    async function apiFetch(url, options = {}) {
-      const response = await nativeFetch(url, { ...options, credentials: "same-origin" });
-      if (response.status === 401) showAuthGate("Sessão expirada. Entre novamente.");
-      return response;
+    if (isHorizontal) {
+      showSwipeHud(0, dx * 0.12);
     }
+  });
 
-    document.getElementById("sessionForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const button = event.currentTarget.querySelector("button");
-      const key = document.getElementById("sessionKey").value;
-      button.disabled = true;
-      document.getElementById("sessionError").textContent = "Validando acesso...";
-      try {
-        const response = await nativeFetch("/api/v1/session", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ api_key: key })
-        });
-        if (!response.ok) throw new Error(response.status === 401 ? "Chave inválida." : "Não foi possível iniciar a sessão.");
-        document.getElementById("sessionKey").value = "";
-        document.getElementById("sessionGate").classList.remove("visible");
-        document.getElementById("sessionError").textContent = "";
-        sessionReady = true;
-        refreshAll();
-        connectWS();
-      } catch (error) {
-        document.getElementById("sessionError").textContent = error.message;
-      } finally {
-        button.disabled = false;
+  const endSwipe = (e) => {
+    if (!tracking) return;
+    tracking = false;
+    if (!isHorizontal) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) >= 52) {
+      // Arrastar para a esquerda (dx < 0) avança para a próxima sessão
+      stepRoute(dx < 0 ? 1 : -1);
+    } else {
+      showSwipeHud(900, 0);
+    }
+  };
+
+  vc.addEventListener('pointerup', endSwipe);
+  vc.addEventListener('pointercancel', () => { tracking = false; });
+
+  // Suporte a arrastar o botão puxador (pull-tab) para a direita
+  if (pullTab) {
+    let ptStartX = 0, ptDown = false;
+    pullTab.addEventListener('pointerdown', (e) => {
+      ptStartX = e.clientX;
+      ptDown = true;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!ptDown) return;
+      if (e.clientX - ptStartX > 24) {
+        ptDown = false;
+        openDrawer();
       }
     });
+    window.addEventListener('pointerup', () => { ptDown = false; });
+  }
+}
 
-    async function initializeSession() {
-      try {
-        const response = await nativeFetch("/api/v1/session", { credentials: "same-origin" });
-        if (response.ok) {
-          sessionReady = true;
-          document.getElementById("sessionGate").classList.remove("visible");
-          refreshAll();
-          connectWS();
-        } else {
-          showAuthGate();
-        }
-      } catch (_) {
-        showAuthGate("Não foi possível conectar à API.");
-      }
+function navigate(route, direction = null, showHud = false) {
+  STATE.route = route;
+  closeDrawer();
+  const titles = {
+    inicio: 'INÍCIO', assistente: 'ASSISTENTE', agentes: 'AGENTES', tarefas: 'TAREFAS',
+    executor: 'EXECUTOR PC', automacoes: 'AUTOMAÇÕES', phonebox: 'PHONEBOX',
+    aprovacoes: 'APROVAÇÕES', atividade: 'ATIVIDADE', configuracoes: 'CONFIGURAÇÕES', sobre: 'SOBRE'
+  };
+  document.getElementById('topbarTitle').textContent = titles[route] || route.toUpperCase();
+  renderAll();
+
+  const vc = document.getElementById('viewContainer');
+  if (vc && direction) {
+    vc.classList.remove('slide-next', 'slide-prev');
+    void vc.offsetWidth;
+    vc.classList.add(direction === 'next' ? 'slide-next' : 'slide-prev');
+  }
+  if (showHud) {
+    showSwipeHud(1800, 0);
+  }
+}
+
+function applyAppearance() {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', STATE.settings.theme || 'dark');
+  root.setAttribute('data-accent', STATE.settings.accent || 'orange');
+  root.setAttribute('data-density', STATE.settings.density || 'default');
+  root.setAttribute('data-logo-style', STATE.settings.logoStyle || 'brand');
+  const dot = document.getElementById('coreStatusDot');
+  const txt = document.getElementById('coreStatusText');
+  if (dot && txt) {
+    dot.className = 'status-dot ' + (STATE.executor.emergencyStopped ? 'err' : 'ok');
+    txt.textContent = STATE.executor.emergencyStopped ? 'PARADA EMERG.' : 'NÚCLEO ATIVO';
+  }
+}
+
+function renderSidebar() {
+  const nav = document.getElementById('sidebarNav');
+  if (!nav) return;
+
+  const activeAgents = STATE.agents.filter(a => a.status === 'trabalhando').length;
+  const activeTasks = STATE.tasks.filter(t => t.status === 'andamento' || t.status === 'fila').length;
+  const pendingApprovals = STATE.approvals.length;
+
+  const groups = [
+    {
+      label: 'Operação',
+      items: [
+        { id: 'inicio', label: 'Início' },
+        { id: 'assistente', label: 'Assistente' },
+        { id: 'agentes', label: 'Agentes', badge: activeAgents },
+        { id: 'tarefas', label: 'Tarefas', badge: activeTasks }
+      ]
+    },
+    {
+      label: 'Controle & Extensões',
+      items: [
+        { id: 'executor', label: 'Executor PC' },
+        { id: 'automacoes', label: 'Automações' },
+        { id: 'phonebox', label: 'PhoneBox', dot: STATE.phonebox.connected ? 'ok' : 'err' },
+        { id: 'aprovacoes', label: 'Aprovações', badge: pendingApprovals, accent: pendingApprovals > 0 }
+      ]
+    },
+    {
+      label: 'Sistema',
+      items: [
+        { id: 'atividade', label: 'Atividade' },
+        { id: 'configuracoes', label: 'Configurações' },
+        { id: 'sobre', label: 'Sobre' }
+      ]
     }
+  ];
 
-    function setMode(newMode, mainTxt, subTxt) {
-      mode = newMode;
-      const pal = PALETTES[newMode] || PALETTES.idle;
-      document.documentElement.style.setProperty("--led", pal.main);
-      document.documentElement.style.setProperty("--glow", pal.glow);
-      if (mainTxt) document.getElementById("capMain").textContent = mainTxt;
-      if (subTxt !== undefined) document.getElementById("capSub").textContent = subTxt;
-    }
+  nav.innerHTML = groups.map(g => `
+    <div class="nav-section-label">${g.label}</div>
+    ${g.items.map(it => `
+      <button class="nav-item ${STATE.route === it.id ? 'active' : ''}" onclick="navigate('${it.id}')">
+        ${ICONS[it.id] || ''}
+        <span>${it.label}</span>
+        ${it.dot ? `<span class="status-dot ${it.dot}" style="margin-left:auto;"></span>` : ''}
+        ${typeof it.badge === 'number' ? `<span class="nav-badge ${it.accent ? 'accent' : ''}">${it.badge}</span>` : ''}
+      </button>
+    `).join('')}
+  `).join('');
 
-    setInterval(() => {
-      if (mode !== "idle") { targetX = 0; targetY = 0; return; }
-      const r = Math.random();
-      if (r < 0.28) { targetX = -4; targetY = 0; eyeMood = "normal"; }
-      else if (r < 0.56) { targetX = 4; targetY = 0; eyeMood = "normal"; }
-      else if (r < 0.72) { targetX = 3; targetY = -2; eyeMood = "curious"; }
-      else if (r < 0.85) { targetX = -3; targetY = -2; eyeMood = "curious"; }
-      else { targetX = 0; targetY = 0; eyeMood = "normal"; }
-      setTimeout(() => { targetX = 0; targetY = 0; eyeMood = "normal"; }, 1350);
-    }, 2900);
+  const dot = document.getElementById('coreStatusDot');
+  const txt = document.getElementById('coreStatusText');
+  if (dot && txt) {
+    dot.className = 'status-dot ' + (STATE.executor.emergencyStopped ? 'err' : 'ok');
+    txt.textContent = STATE.executor.emergencyStopped ? 'PARADA EMERG.' : 'NÚCLEO ATIVO';
+  }
+}
 
-    function triggerBlink(doubleBlink = false) {
-      let step = 0;
-      const seq = [0.35, 0.85, 1, 0.6, 0];
-      const iv = setInterval(() => {
-        blinkAmt = seq[step++] ?? 0;
-        if (step >= seq.length) {
-          clearInterval(iv);
-          if (doubleBlink) setTimeout(() => triggerBlink(false), 140);
-        }
-      }, 38);
-    }
-    setInterval(() => triggerBlink(Math.random() < 0.25), 4100);
+function openModal(title, bodyHtml, footHtml = '') {
+  const backdrop = document.getElementById('modalBackdrop');
+  if (!backdrop) return;
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modalFoot').innerHTML = footHtml;
+  backdrop.classList.add('open');
+}
 
-    function computeLedBrightness(x, y, t) {
-      const gx = Math.round(gazeX);
-      const gy = Math.round(gazeY);
-      const centers = [14 + gx, 33 + gx];
+function closeModal() {
+  const backdrop = document.getElementById('modalBackdrop');
+  if (backdrop) backdrop.classList.remove('open');
+}
 
-      if (mode === "listening") {
-        const wave = Math.sin(x * 0.45 - t * 9) * 4 + Math.cos(x * 0.25 + t * 6) * 2;
-        return Math.abs(y - (12 + wave)) <= 1.4 ? 2 : 0;
-      }
+function renderAll() {
+  renderSidebar();
+  updateNotifBadge();
+  const container = document.getElementById('viewContainer');
+  const views = {
+    inicio: renderInicio,
+    assistente: renderAssistente,
+    agentes: renderAgentes,
+    tarefas: renderTarefas,
+    executor: renderExecutor,
+    automacoes: renderAutomacoes,
+    phonebox: renderPhoneBox,
+    aprovacoes: renderAprovacoes,
+    atividade: renderAtividade,
+    configuracoes: renderConfiguracoes,
+    sobre: renderSobre
+  };
+  container.innerHTML = (views[STATE.route] || renderInicio)();
+  const emblem = document.getElementById('brandEmblem');
+  if (emblem) emblem.classList.toggle('processing', STATE.chatProcessing);
+}
 
-      let level = 0;
-      centers.forEach((cx, idx) => {
-        const cy = 11 + gy;
-        const dx = x - cx;
-        const dy = y - cy;
+/* ==========================================================================
+   HELPERS DE STATUS
+   ========================================================================== */
+function agentStatusTag(st) {
+  const map = {
+    trabalhando: ['tag-ok', 'TRABALHANDO'],
+    pausado: ['tag-warn', 'PAUSADO'],
+    erro: ['tag-err', 'ERRO'],
+    aguardando_aprovacao: ['tag-accent', 'AGUARDANDO APROVAÇÃO']
+  };
+  const [cls, lbl] = map[st] || ['', st];
+  return `<span class="tag ${cls}">${lbl}</span>`;
+}
 
-        if (mode === "error") {
-          if (Math.abs(dx) <= 4 && Math.abs(dy) <= 4 && Math.abs(Math.abs(dx) - Math.abs(dy)) <= 1) {
-            level = Math.max(level, Math.abs(dx) === Math.abs(dy) ? 2 : 1);
+function taskStatusTag(st) {
+  const map = {
+    fila: ['', 'FILA'],
+    andamento: ['tag-accent', 'EM ANDAMENTO'],
+    concluida: ['tag-ok', 'CONCLUÍDA'],
+    falha: ['tag-err', 'FALHA']
+  };
+  const [cls, lbl] = map[st] || ['', st];
+  return `<span class="tag ${cls}">${lbl}</span>`;
+}
+
+function prioBarsHtml(prio) {
+  const levels = { baixa: 1, media: 2, alta: 3, critica: 4 };
+  const n = levels[prio] || 1;
+  const cls = prio === 'critica' ? 'crit' : prio === 'alta' ? 'high' : 'on';
+  return `<span class="prio-bars" title="Prioridade ${prio}">
+    ${[1,2,3,4].map(i => `<span class="prio-bar ${i <= n ? cls : ''}" style="height:${3 + i*2}px;"></span>`).join('')}
+  </span><span class="mono" style="font-size:11px;text-transform:uppercase;">${prio}</span>`;
+}
+
+/* ==========================================================================
+   1. TELA: INÍCIO
+   ========================================================================== */
+function renderInicio() {
+  const activeAgents = STATE.agents.filter(a => a.status === 'trabalhando').length;
+  const runningTasks = STATE.tasks.filter(t => t.status === 'andamento').length;
+  const pendingApprovals = STATE.approvals.length;
+  const errorAgents = STATE.agents.filter(a => a.status === 'erro');
+
+  return `
+    <div class="telemetry-strip">
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Status do ACC</span>
+        <span class="telemetry-val ${STATE.executor.emergencyStopped ? 'text-err' : 'text-ok'}">${STATE.executor.emergencyStopped ? 'PARADO' : 'OPERACIONAL'}</span>
+        <span class="telemetry-sub">${STATE.settings.supervisedMode ? 'Modo Supervisionado' : 'Modo Autônomo'}</span>
+      </div>
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Host Local (Simulado)</span>
+        <span class="telemetry-val" id="telCpuRam">CPU ${STATE.system.cpu}% · RAM ${STATE.system.ram}%</span>
+        <span class="telemetry-sub">Disco ${STATE.system.disk}% · ${escapeHtml(STATE.system.focusApp)}</span>
+      </div>
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Agentes Ativos</span>
+        <span class="telemetry-val">${activeAgents} <span class="text-3" style="font-size:13px;">/ ${STATE.agents.length}</span></span>
+        <span class="telemetry-sub">${errorAgents.length} com erro · ${STATE.agents.filter(a=>a.status==='pausado').length} pausado(s)</span>
+      </div>
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Tarefas em Execução</span>
+        <span class="telemetry-val">${runningTasks}</span>
+        <span class="telemetry-sub">${STATE.tasks.filter(t=>t.status==='fila').length} na fila · ${STATE.tasks.filter(t=>t.status==='concluida').length} concluída(s)</span>
+      </div>
+      <div class="telemetry-cell" style="cursor:pointer;${pendingApprovals > 0 ? 'background:var(--accent-muted);' : ''}" onclick="navigate('aprovacoes')">
+        <span class="telemetry-label">Aprovações Pendentes</span>
+        <span class="telemetry-val ${pendingApprovals > 0 ? 'text-accent' : ''}">${pendingApprovals}</span>
+        <span class="telemetry-sub">${pendingApprovals > 0 ? 'Clique para revisar →' : 'Nenhuma pendência'}</span>
+      </div>
+    </div>
+
+    <div class="presence-band">
+      <div class="presence-info">
+        <svg class="acc-emblem ${activeAgents > 0 ? 'processing' : ''}" width="32" height="32" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;">
+          <path d="M2 8V2H8M16 2H22V8M22 16V22H16M8 22H2V16" stroke="currentColor" stroke-width="1.6"/>
+          <path class="acc-core" d="M12 7L17 12L12 17L7 12Z" fill="var(--accent)"/>
+        </svg>
+        <div>
+          <div class="mono text-3" style="font-size:10px;letter-spacing:0.06em;">PRESENÇA DO ACC</div>
+          <div style="font-size:13px;margin-top:2px;">
+            Coordenando <strong>${activeAgents} agente(s)</strong> ativo(s), <strong>${runningTasks} tarefa(s)</strong> em andamento e <strong>${pendingApprovals} aprovação(ões)</strong> pendente(s).
+          </div>
+        </div>
+      </div>
+      <div class="presence-actions">
+        <button class="btn btn-primary btn-sm" onclick="navigate('assistente')">Abrir Assistente</button>
+        <button class="btn btn-sm" onclick="pauseAllAgents()">Pausar Todos Agentes</button>
+        <button class="btn btn-sm" onclick="navigate('executor')">Executor PC</button>
+        <button class="btn btn-sm" onclick="openNewAutomationModal()">Nova Automação</button>
+        <button class="btn btn-sm" onclick="navigate('aprovacoes')">Revisar Aprovações (${pendingApprovals})</button>
+      </div>
+    </div>
+
+    <div class="home-split">
+      <div class="home-col-left">
+        <div class="section-bar">
+          <span>Agentes e Execução Atual</span>
+          <button class="btn btn-xs btn-ghost" onclick="navigate('agentes')">Ver todos →</button>
+        </div>
+        <div class="table-wrap">
+          <table class="tech-table">
+            <thead>
+              <tr><th>Agente</th><th>Estado</th><th>Atividade</th><th style="text-align:right;">Controle</th></tr>
+            </thead>
+            <tbody>
+              ${STATE.agents.map(a => `
+                <tr>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      ${getAgentLogoSvg(a.name, 16, true)}
+                      <div>
+                        <strong>${escapeHtml(a.name)}</strong>
+                        <div class="mono text-3" style="font-size:10px;">${escapeHtml(a.role)}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>${agentStatusTag(a.status)}</td>
+                  <td class="text-2" style="max-width:260px;">${escapeHtml(a.activity)}</td>
+                  <td style="text-align:right;">
+                    ${a.status === 'aguardando_aprovacao'
+                      ? `<button class="btn btn-xs btn-primary" onclick="navigate('aprovacoes')">Revisar</button>`
+                      : `<button class="btn btn-xs" onclick="toggleAgentStatus('${a.id}')">${a.status === 'trabalhando' ? 'Pausar' : 'Retomar'}</button>`
+                    }
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="section-bar" style="border-top:1px solid var(--border);">
+          <span>Tarefas em Andamento</span>
+          <button class="btn btn-xs btn-ghost" onclick="navigate('tarefas')">Central de Tarefas →</button>
+        </div>
+        <div class="table-wrap">
+          <table class="tech-table">
+            <thead><tr><th>ID</th><th>Tarefa</th><th>Agente</th><th style="width:120px;">Progresso</th></tr></thead>
+            <tbody>
+              ${STATE.tasks.filter(t => t.status === 'andamento' || t.status === 'fila').slice(0,4).map(t => `
+                <tr style="cursor:pointer;" onclick="STATE.selectedTaskId='${t.id}';navigate('tarefas')">
+                  <td class="mono text-3">${t.id}</td>
+                  <td>${escapeHtml(t.title)}</td>
+                  <td class="mono text-2">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                      ${getAgentLogoSvg(t.agent, 13)}
+                      <span>${escapeHtml(t.agent)}</span>
+                    </span>
+                  </td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <div class="progress-track"><div class="progress-fill" style="width:${t.progress}%"></div></div>
+                      <span class="mono" style="font-size:10px;">${t.progress}%</span>
+                    </div>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="home-col-right">
+        <div class="section-bar">
+          <span>Alertas Acionáveis</span>
+          <span class="mono">${pendingApprovals + errorAgents.length}</span>
+        </div>
+        <div style="border-bottom:1px solid var(--border);">
+          ${pendingApprovals === 0 && errorAgents.length === 0
+            ? `<div style="padding:14px 16px;color:var(--text-3);font-family:var(--font-mono);font-size:11px;">Nenhum alerta crítico no momento.</div>`
+            : `
+              ${STATE.approvals.map(ap => `
+                <div style="padding:10px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    ${getAgentLogoSvg(ap.agentName, 16, true)}
+                    <div>
+                      <div class="mono text-accent" style="font-size:10px;">APROVAÇÃO · ${escapeHtml(ap.agentName)}</div>
+                      <div style="font-size:12px;">${escapeHtml(ap.title)}</div>
+                    </div>
+                  </div>
+                  <button class="btn btn-xs btn-primary" onclick="navigate('aprovacoes')">Abrir</button>
+                </div>
+              `).join('')}
+              ${errorAgents.map(ag => `
+                <div style="padding:10px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    ${getAgentLogoSvg(ag.name, 16, true)}
+                    <div>
+                      <div class="mono text-err" style="font-size:10px;">ERRO DE AGENTE · ${escapeHtml(ag.name)}</div>
+                      <div style="font-size:12px;">${escapeHtml(ag.activity)}</div>
+                    </div>
+                  </div>
+                  <button class="btn btn-xs" onclick="restartAgent('${ag.id}')">Reiniciar</button>
+                </div>
+              `).join('')}
+            `
           }
-          return;
-        }
+        </div>
 
-        if (mode === "auto" || eyeMood === "happy") {
-          const archY = cy - 2 + Math.floor((dx * dx) / 7);
-          if (Math.abs(dx) <= 5 && Math.abs(y - archY) <= 1) level = 2;
-          return;
-        }
+        <div class="section-bar">
+          <span>Últimos Eventos do Sistema</span>
+          <button class="btn btn-xs btn-ghost" onclick="navigate('atividade')">Timeline →</button>
+        </div>
+        <div>
+          ${STATE.activity.slice(0, 7).map(ev => `
+            <div style="padding:8px 16px;border-bottom:1px solid var(--border);display:flex;gap:10px;font-size:12px;">
+              <span class="mono text-3" style="font-size:11px;flex-shrink:0;">${ev.time}</span>
+              <div>
+                <span class="mono text-2" style="font-size:11px;">[${escapeHtml(ev.origin)}]</span>
+                <span>${escapeHtml(ev.msg)}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
 
-        let rx = mode === "approval" ? 6 : 5;
-        let ry = mode === "approval" ? 7 : 6;
-        if (eyeMood === "curious" && idx === 1) ry += 1;
+/* ==========================================================================
+   2. TELA: ASSISTENTE
+   ========================================================================== */
+function renderAssistente() {
+  const session = STATE.chatSessions.find(s => s.id === STATE.activeChatId) || STATE.chatSessions[0];
+  const filteredSessions = STATE.chatSessions.filter(s =>
+    s.title.toLowerCase().includes(STATE.chatSearch.toLowerCase())
+  );
 
-        const openRy = Math.max(0, Math.round(ry * (1 - blinkAmt)));
-        if (openRy === 0) {
-          if (Math.abs(dx) <= rx && dy === 0) level = 2;
-          return;
-        }
+  const quickCommands = [
+    'Organizar pasta Downloads',
+    'Abrir VS Code e monitorar build',
+    'Listar agentes com erro',
+    'Pesquisar arquivos de configuração',
+    'Pausar todos os agentes'
+  ];
 
-        const inBox = Math.abs(dx) <= rx && Math.abs(dy) <= openRy;
-        const isCorner = Math.abs(dx) === rx && Math.abs(dy) === openRy;
-        if (inBox && !isCorner) {
-          const isInner = Math.abs(dx) <= rx - 2 && Math.abs(dy) <= openRy - 2;
-          level = Math.max(level, isInner ? 2 : 1);
-        }
+  return `
+    <div class="assistant-layout">
+      <aside class="assistant-sidebar">
+        <div style="padding:10px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <button class="btn btn-primary btn-sm" style="width:100%;" onclick="createNewChatSession()">+ Nova Sessão</button>
+          <input class="input" placeholder="Filtrar sessões..." value="${escapeHtml(STATE.chatSearch)}" oninput="STATE.chatSearch=this.value;renderAll()">
+        </div>
+        <div class="session-list">
+          ${filteredSessions.map(s => `
+            <div class="session-item ${s.id === session.id ? 'active' : ''}" onclick="STATE.activeChatId='${s.id}';renderAll()">
+              <div style="font-weight:600;font-size:12px;margin-bottom:2px;">${escapeHtml(s.title)}</div>
+              <div class="mono text-3" style="font-size:10px;">${s.id} · ${s.messages.length} msgs · ${s.updated}</div>
+            </div>
+          `).join('')}
+        </div>
+      </aside>
+
+      <section class="assistant-main">
+        <div class="section-bar">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span>CONSOLE DE ORQUESTRAÇÃO</span>
+            <span class="tag">${escapeHtml(session.title)}</span>
+          </div>
+          <span class="mono text-3" style="font-size:10px;">MODO: ${STATE.chatMode.toUpperCase()}</span>
+        </div>
+
+        <div class="chat-feed" id="chatFeed">
+          ${session.messages.map(m => m.role === 'user' ? `
+            <div class="msg-user">
+              <div class="msg-meta">
+                <span class="text-accent">DIRETIVA DO OPERADOR</span>
+                <span>·</span><span>${m.mode || 'Orquestrador'}</span>
+                <span>·</span><span>${m.time}</span>
+              </div>
+              <div>${escapeHtml(m.text)}</div>
+            </div>
+          ` : `
+            <div class="msg-acc">
+              <div class="msg-meta">
+                <span class="text-1">ACC NÚCLEO</span>
+                <span>·</span><span>${m.time}</span>
+              </div>
+              <div style="line-height:1.55;">${escapeHtml(m.text)}</div>
+              ${m.actions && m.actions.length ? `
+                <div class="sys-actions-box">
+                  <div class="sys-actions-head">
+                    <span>AÇÕES EXECUTADAS PELO SISTEMA (SIMULADO)</span>
+                    <span>${m.actions.length} ETAPA(S)</span>
+                  </div>
+                  ${m.actions.map(ac => `
+                    <div class="sys-action-row">
+                      <span style="display:inline-flex;align-items:center;gap:8px;">
+                        ${getAgentLogoSvg(ac.agent || 'ACC Core', 13)}
+                        <span>${escapeHtml(ac.label)}</span>
+                      </span>
+                      <div style="display:flex;gap:8px;align-items:center;">
+                        <span class="text-3">${ac.ms}</span>
+                        <span class="tag tag-ok">${ac.status}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `).join('')}
+
+          ${STATE.chatProcessing ? `
+            <div class="msg-acc" style="border-left-color:var(--accent);">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <svg class="acc-emblem processing" width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path d="M2 8V2H8M16 2H22V8M22 16V22H16M8 22H2V16" stroke="currentColor" stroke-width="1.8"/>
+                  <path class="acc-core" d="M12 7L17 12L12 17L7 12Z" fill="var(--accent)"/>
+                </svg>
+                <span class="mono text-2" style="font-size:11px;">PROCESSANDO DIRETIVA E ORQUESTRANDO MÓDULOS LOCAIS...</span>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="chat-composer">
+          <div class="quick-cmds">
+            ${quickCommands.map(cmd => `
+              <button class="btn btn-xs" onclick="sendAssistantCommand('${cmd.replace(/'/g, "\\'")}')">${cmd}</button>
+            `).join('')}
+          </div>
+          <form class="composer-row" onsubmit="event.preventDefault();const inp=document.getElementById('chatInput');if(inp.value.trim()){sendAssistantCommand(inp.value.trim());inp.value='';}">
+            <div style="display:inline-flex;align-items:center;gap:6px;padding:0 8px;border:1px solid var(--border-strong);background:var(--bg);border-radius:var(--radius);">
+              ${getAgentLogoSvg(STATE.chatTargetAgent, 14)}
+              <select class="select" style="border:none;padding:5px 2px;background:transparent;" onchange="STATE.chatTargetAgent=this.value;renderAll()" title="Agente alvo">
+                <option value="ACC Core" ${STATE.chatTargetAgent==='ACC Core'?'selected':''}>ACC Core</option>
+                ${STATE.agents.map(a => `<option value="${escapeHtml(a.name)}" ${STATE.chatTargetAgent===a.name?'selected':''}>${escapeHtml(a.name)}</option>`).join('')}
+              </select>
+            </div>
+            <select class="select" onchange="STATE.chatMode=this.value;renderAll()" style="width:136px;">
+              <option value="Orquestrador" ${STATE.chatMode==='Orquestrador'?'selected':''}>Orquestrador</option>
+              <option value="Comando Direto" ${STATE.chatMode==='Comando Direto'?'selected':''}>Comando Direto</option>
+              <option value="Consulta" ${STATE.chatMode==='Consulta'?'selected':''}>Consulta</option>
+            </select>
+            <input id="chatInput" class="input" style="flex:1;" placeholder="Digite uma diretiva, comando de PC ou instrução para agentes..." autocomplete="off">
+            <button type="submit" class="btn btn-primary" ${STATE.chatProcessing ? 'disabled' : ''}>Executar</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function createNewChatSession() {
+  const id = 'CHAT-0' + (STATE.chatSessions.length + 1);
+  STATE.chatSessions.unshift({
+    id,
+    title: 'Nova Sessão ' + nowTime().slice(0, 5),
+    updated: nowTime().slice(0, 5),
+    messages: [{
+      role: 'acc',
+      time: nowTime(),
+      text: 'Nova sessão iniciada. Pronto para orquestrar agentes, tarefas ou comandos locais simulados.'
+    }]
+  });
+  STATE.activeChatId = id;
+  renderAll();
+}
+
+function sendAssistantCommand(text) {
+  if (STATE.chatProcessing) return;
+  const session = STATE.chatSessions.find(s => s.id === STATE.activeChatId) || STATE.chatSessions[0];
+  session.messages.push({ role: 'user', time: nowTime(), mode: STATE.chatMode, text });
+  session.updated = nowTime().slice(0, 5);
+  STATE.chatProcessing = true;
+  renderAll();
+  const feed = document.getElementById('chatFeed');
+  if (feed) feed.scrollTop = feed.scrollHeight;
+
+  setTimeout(() => {
+    const low = text.toLowerCase();
+    let reply = '';
+    let actions = [];
+
+    if (low.includes('pausar todos')) {
+      STATE.agents.forEach(a => { if (a.status === 'trabalhando') a.status = 'pausado'; });
+      reply = 'Todos os agentes em execução foram pausados imediatamente. O estado foi sincronizado com a Central de Agentes e o PhoneBox.';
+      actions = [
+        { label: 'Enviar sinal SIGSTOP simulado aos agentes ativos', ms: '14ms', status: 'OK' },
+        { label: 'Atualizar telemetria global', ms: '5ms', status: 'OK' }
+      ];
+      logActivity('agentes', 'Assistente', 'Todos os agentes ativos foram pausados via comando');
+    } else if (low.includes('erro')) {
+      const errs = STATE.agents.filter(a => a.status === 'erro');
+      reply = errs.length
+        ? `Encontrado(s) ${errs.length} agente(s) com erro: ${errs.map(e => `${e.name} (${e.activity})`).join('; ')}.`
+        : 'Nenhum agente apresenta estado de erro neste momento.';
+      actions = [{ label: 'Consultar tabela de estados de agentes', ms: '9ms', status: 'OK' }];
+    } else if (low.includes('downloads') || low.includes('organizar')) {
+      STATE.executor.history.unshift({ id: 'CMD-' + Math.floor(403 + Math.random()*90), time: nowTime(), input: text, risk: 'BAIXO', status: 'CONCLUIDO' });
+      reply = 'Pasta Downloads simulada foi organizada em subdiretórios: /Documentos (6), /Imagens (4) e /Arquivos (3).';
+      actions = [
+        { label: 'Varrer ~/Downloads (13 itens)', ms: '22ms', status: 'OK' },
+        { label: 'Classificar e mover por tipo MIME', ms: '48ms', status: 'OK' }
+      ];
+      logActivity('executor', 'Assistente', 'Executou organização simulada da pasta Downloads');
+    } else if (low.includes('vs code') || low.includes('abrir')) {
+      STATE.system.focusApp = 'VS Code — build monitor';
+      reply = 'VS Code focado no workspace local e monitor de build anexado à telemetria (simulação).';
+      actions = [
+        { label: 'Executar launcher: code ./acc-core', ms: '35ms', status: 'OK' },
+        { label: 'Anexar watcher de build', ms: '16ms', status: 'OK' }
+      ];
+      logActivity('executor', 'Assistente', 'Abriu VS Code e anexou monitor de build');
+    } else {
+      const targetAg = STATE.chatTargetAgent === 'ACC Core' ? 'Claude Code' : STATE.chatTargetAgent;
+      const newId = 'TSK-' + (109 + STATE.tasks.length);
+      STATE.tasks.unshift({
+        id: newId, title: text.slice(0, 56), priority: 'media', agent: targetAg,
+        status: 'fila', progress: 0, duration: '00m 00s',
+        steps: [{ t: 'Analisar diretiva recebida', done: false }]
       });
-
-      if (speaking && y >= 20 && y <= 22 && x >= 18 && x <= 29) {
-        const barH = Math.abs(Math.sin(t * 18 + x * 0.9)) * 2.4;
-        if (22 - y <= barH) level = 2;
-      }
-      return level;
+      reply = `Diretiva processada no modo ${STATE.chatMode} e delegada para ${targetAg}. Criei a tarefa ${newId} na fila e registrei o evento na timeline do sistema.`;
+      actions = [
+        { agent: targetAg, label: `Delegar tarefa ${newId} para ${targetAg}`, ms: '11ms', status: 'OK' },
+        { agent: 'ACC Core', label: 'Sincronizar histórico de atividade', ms: '4ms', status: 'OK' }
+      ];
+      logActivity('tarefas', targetAg, `Nova tarefa ${newId} criada via diretiva: "${text.slice(0, 40)}"`);
     }
 
-    function renderMatrix(now) {
-      const t = now * 0.001;
-      gazeX += (targetX - gazeX) * 0.22;
-      gazeY += (targetY - gazeY) * 0.22;
+    session.messages.push({ role: 'acc', time: nowTime(), text: reply, actions });
+    STATE.chatProcessing = false;
+    renderAll();
+    const feed2 = document.getElementById('chatFeed');
+    if (feed2) feed2.scrollTop = feed2.scrollHeight;
+  }, 650);
+}
 
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+/* ==========================================================================
+   3. TELA: AGENTES
+   ========================================================================== */
+let REAL_AGENTS = [];
+let REAL_AGENTS_LOADED = false;
+let REAL_AGENTS_LOADING = false;
+let REAL_AGENTS_ERROR = '';
 
-      const cellW = canvas.width / COLS;
-      const cellH = canvas.height / ROWS;
-      const pad = 3.2;
-      const pal = PALETTES[mode] || PALETTES.idle;
+function loadRealAgents(force = false) {
+  if (REAL_AGENTS_LOADING || (REAL_AGENTS_LOADED && !force)) return;
+  REAL_AGENTS_LOADING = true;
+  REAL_AGENTS_ERROR = '';
+  fetch('/api/v1/agents', {
+    method: 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store'
+  })
+    .then(async response => {
+      if (response.status === 401) throw new Error('Sua sessão expirou. Saia e entre novamente no ACC.');
+      if (!response.ok) throw new Error('A API respondeu com erro HTTP ' + response.status + '.');
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error('A resposta da API de agentes está em formato inesperado.');
+      REAL_AGENTS = data;
+      REAL_AGENTS_LOADED = true;
+    })
+    .catch(error => {
+      REAL_AGENTS_ERROR = error.message || 'Não foi possível carregar os agentes.';
+    })
+    .finally(() => {
+      REAL_AGENTS_LOADING = false;
+      if (STATE.route === 'agentes') renderAll();
+    });
+}
 
-      for (let y = 0; y < ROWS; y++) {
-        for (let x = 0; x < COLS; x++) {
-          const lv = computeLedBrightness(x, y, t);
-          const px = x * cellW + pad;
-          const py = y * cellH + pad;
-          const pw = cellW - pad * 2;
-          const ph = cellH - pad * 2;
+function realAgentStatus(status, presence) {
+  if (status === 'blocked') return '<span class="tag tag-warn">BLOQUEADO</span>';
+  if (status === 'error') return '<span class="tag tag-err">ERRO</span>';
+  const map = {
+    online: ['tag-ok', 'ONLINE'],
+    inactive: ['tag-warn', 'INATIVO'],
+    offline: ['', 'OFFLINE'],
+    unknown: ['', 'SEM SINAL']
+  };
+  const [cls, label] = map[presence] || ['', 'DESCONHECIDO'];
+  return `<span class="tag ${cls}">${label}</span>`;
+}
 
-          if (lv === 0) {
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = "#09090c";
-          } else if (lv === 1) {
-            ctx.shadowColor = pal.main;
-            ctx.shadowBlur = 12;
-            ctx.fillStyle = pal.main;
-          } else {
-            ctx.shadowColor = pal.main;
-            ctx.shadowBlur = 18;
-            ctx.fillStyle = pal.core;
-          }
-          ctx.beginPath();
-          ctx.roundRect(px, py, pw, ph, 3);
-          ctx.fill();
+function formatAgentSeen(value) {
+  if (!value) return 'Ainda não informado';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Data indisponível';
+  return date.toLocaleString('pt-BR');
+}
+
+function renderAgentes() {
+  if (!REAL_AGENTS_LOADED && !REAL_AGENTS_LOADING && !REAL_AGENTS_ERROR) {
+    loadRealAgents();
+  }
+
+  const q = STATE.agentSearch.toLowerCase();
+  const filtered = REAL_AGENTS.filter(agent => {
+    const matchesSearch = String(agent.name || '').toLowerCase().includes(q)
+      || String(agent.id || '').toLowerCase().includes(q);
+    const matchesStatus = STATE.agentFilter === 'todos'
+      || (STATE.agentFilter === 'online' && agent.presence === 'online')
+      || (STATE.agentFilter === 'inactive' && agent.presence === 'inactive')
+      || (STATE.agentFilter === 'offline' && agent.presence === 'offline')
+      || (STATE.agentFilter === 'unknown' && agent.presence === 'unknown')
+      || (STATE.agentFilter === 'blocked' && agent.status === 'blocked')
+      || (STATE.agentFilter === 'error' && agent.status === 'error');
+    return matchesSearch && matchesStatus;
+  });
+  const selected = REAL_AGENTS.find(agent => agent.id === STATE.selectedAgentId) || filtered[0] || null;
+
+  if (selected && STATE.selectedAgentId !== selected.id) STATE.selectedAgentId = selected.id;
+
+  return `
+    <div class="sim-notice">
+      <span class="status-dot ${REAL_AGENTS_ERROR ? 'err' : REAL_AGENTS_LOADED ? 'ok' : 'accent'}"></span>
+      <span>${REAL_AGENTS_ERROR ? 'FALHA AO CONSULTAR A API: ' + escapeHtml(REAL_AGENTS_ERROR) : 'DADOS REAIS · Lista recebida de /api/v1/agents. Presença online depende de heartbeat; eventos de tarefa não comprovam conexão contínua.'}</span>
+    </div>
+
+    <div class="toolbar">
+      <div class="tabs">
+        ${[
+          ['todos', 'Todos'],
+          ['online', 'Online'],
+          ['inactive', 'Inativos'],
+          ['offline', 'Offline'],
+          ['unknown', 'Sem Sinal'],
+          ['blocked', 'Bloqueados'],
+          ['error', 'Com Erro']
+        ].map(([key, label]) => `
+          <button class="tab-btn ${STATE.agentFilter === key ? 'active' : ''}" onclick="STATE.agentFilter='${key}';renderAll()">${label}</button>
+        `).join('')}
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input class="input" placeholder="Buscar agente..." value="${escapeHtml(STATE.agentSearch)}" oninput="STATE.agentSearch=this.value;renderAll()">
+        <button class="btn btn-sm" onclick="loadRealAgents(true)" ${REAL_AGENTS_LOADING ? 'disabled' : ''}>↻ Atualizar</button>
+      </div>
+    </div>
+
+    ${REAL_AGENTS_LOADING && !REAL_AGENTS_LOADED ? `
+      <div class="empty-state"><div class="mono">CONSULTANDO API DE AGENTES...</div><div class="text-2">Aguardando resposta do backend local.</div></div>
+    ` : REAL_AGENTS_ERROR && !REAL_AGENTS_LOADED ? `
+      <div class="empty-state"><div class="mono text-err">NÃO FOI POSSÍVEL CARREGAR OS AGENTES</div><div class="text-2">${escapeHtml(REAL_AGENTS_ERROR)}</div><button class="btn btn-primary btn-sm" onclick="loadRealAgents(true)">Tentar novamente</button></div>
+    ` : REAL_AGENTS.length === 0 ? `
+      <div class="empty-state">
+        <div class="mono">NENHUM AGENTE REGISTRADO</div>
+        <div class="text-2">O backend ainda não recebeu eventos de nenhum agente. Quando um conector enviar o primeiro evento, ele aparecerá aqui.</div>
+        <button class="btn btn-sm" onclick="loadRealAgents(true)">Atualizar lista</button>
+      </div>
+    ` : filtered.length === 0 ? `
+      <div class="empty-state"><div class="mono">NENHUM AGENTE ENCONTRADO</div><button class="btn btn-sm" onclick="STATE.agentFilter='todos';STATE.agentSearch='';renderAll()">Limpar filtros</button></div>
+    ` : `
+      <div class="master-detail">
+        <div class="master-pane">
+          <table class="tech-table">
+            <thead><tr><th>ID</th><th>Agente</th><th>Estado</th><th>Último heartbeat</th></tr></thead>
+            <tbody>
+              ${filtered.map(agent => `
+                <tr class="${selected && selected.id === agent.id ? 'selected' : ''}" style="cursor:pointer;" onclick="STATE.selectedAgentId='${escapeHtml(agent.id)}';renderAll()">
+                  <td class="mono text-3">${escapeHtml(agent.id)}</td>
+                  <td><strong>${escapeHtml(agent.name)}</strong></td>
+                  <td>${realAgentStatus(agent.status, agent.presence)}</td>
+                  <td class="text-2">${escapeHtml(formatAgentSeen(agent.last_heartbeat))}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="detail-pane">
+          ${selected ? `
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+              <div>
+                <div class="mono text-3" style="font-size:10px;">IDENTIFICADOR · ${escapeHtml(selected.id)}</div>
+                <h2 style="margin:4px 0;font-size:16px;">${escapeHtml(selected.name)}</h2>
+                <div class="text-2" style="font-size:12px;">Registro recebido pelo ACC Core</div>
+              </div>
+              ${realAgentStatus(selected.status, selected.presence)}
+            </div>
+            <div class="kv-grid">
+              <div class="kv-cell"><div class="kv-label">ID do Agente</div><div class="kv-val">${escapeHtml(selected.id)}</div></div>
+              <div class="kv-cell"><div class="kv-label">Status registrado</div><div class="kv-val">${escapeHtml(selected.status)}</div></div>
+              <div class="kv-cell"><div class="kv-label">Presença estimada</div><div class="kv-val">${({online:"Online",inactive:"Inativo",offline:"Offline",unknown:"Sem sinal"}[selected.presence] || "Desconhecida")}</div></div>
+              <div class="kv-cell"><div class="kv-label">Último heartbeat</div><div class="kv-val">${escapeHtml(formatAgentSeen(selected.last_heartbeat))}</div></div>
+              <div class="kv-cell"><div class="kv-label">Última atividade (evento)</div><div class="kv-val">${escapeHtml(formatAgentSeen(selected.last_seen))}</div></div>
+            </div>
+            <div class="sim-notice"><span class="status-dot accent"></span><span>Presença baseada exclusivamente no heartbeat: até 90 s = online; de 90 a 180 s = inativo; acima de 180 s = offline. Sem heartbeat = sem sinal. A última atividade de tarefa é exibida separadamente e não mantém o agente online.</span></div>
+          ` : ''}
+        </div>
+      </div>
+    `}
+  `;
+}
+
+function toggleAgentStatus(id) {
+  const ag = STATE.agents.find(a => a.id === id);
+  if (!ag) return;
+  if (ag.status === 'trabalhando') {
+    ag.status = 'pausado';
+    ag.cpu = 0;
+    ag.logs.push(`${nowTime()} [WARN] Pausado pelo operador`);
+    logActivity('agentes', ag.name, 'Agente pausado manualmente');
+    showToast('Agente pausado', `${ag.name} entrou em estado pausado.`, 'warn');
+  } else {
+    ag.status = 'trabalhando';
+    ag.cpu = Math.floor(8 + Math.random() * 14);
+    ag.logs.push(`${nowTime()} [INFO] Execução retomada pelo operador`);
+    logActivity('agentes', ag.name, 'Agente iniciado / retomado');
+    showToast('Agente ativo', `${ag.name} retomou a execução.`, 'ok');
+  }
+  renderAll();
+}
+
+function restartAgent(id) {
+  const ag = STATE.agents.find(a => a.id === id);
+  if (!ag) return;
+  ag.status = 'trabalhando';
+  ag.cpu = 11;
+  ag.activity = 'Instância reiniciada e sincronizada com o workspace';
+  ag.logs.push(`${nowTime()} [INFO] Reinicialização concluída — estado limpo`);
+  logActivity('agentes', ag.name, 'Agente reiniciado com sucesso');
+  showToast('Agente reiniciado', `${ag.name} voltou ao estado operacional.`, 'ok');
+  renderAll();
+}
+
+function sendQuickAgentInstruction(id) {
+  const ag = STATE.agents.find(a => a.id === id);
+  if (!ag) return;
+  openModal('INSTRUÇÃO RÁPIDA — ' + ag.name, `
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <label class="mono text-3" style="font-size:11px;">DESCREVA A INSTRUÇÃO PARA O AGENTE</label>
+      <input id="quickInstInput" class="input" placeholder="Ex: Gerar relatório de cobertura antes de finalizar">
+    </div>
+  `, `
+    <button class="btn" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="confirmAgentInstruction('${id}')">Enviar</button>
+  `);
+}
+
+function confirmAgentInstruction(id) {
+  const val = document.getElementById('quickInstInput').value.trim();
+  if (!val) return;
+  const ag = STATE.agents.find(a => a.id === id);
+  ag.activity = val;
+  ag.logs.push(`${nowTime()} [CMD] Instrução recebida: ${val}`);
+  logActivity('agentes', ag.name, `Instrução enviada: ${val}`);
+  closeModal();
+  showToast('Instrução enviada', `${ag.name} recebeu a diretiva.`, 'ok');
+  renderAll();
+}
+
+function openNewAgentModal() {
+  openModal('REGISTRAR AGENTE SIMULADO', `
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <div class="mono text-3" style="font-size:10px;margin-bottom:4px;">NOME DO AGENTE</div>
+        <input id="naName" class="input" style="width:100%;" placeholder="Ex: Aider CLI">
+      </div>
+      <div>
+        <div class="mono text-3" style="font-size:10px;margin-bottom:4px;">PAPEL / ESPECIALIDADE</div>
+        <input id="naRole" class="input" style="width:100%;" placeholder="Ex: Revisão de Pull Requests">
+      </div>
+    </div>
+  `, `
+    <button class="btn" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="createSimulatedAgent()">Registrar</button>
+  `);
+}
+
+function createSimulatedAgent() {
+  const name = document.getElementById('naName').value.trim();
+  const role = document.getElementById('naRole').value.trim() || 'Assistente Técnico';
+  if (!name) return;
+  const id = 'AG-0' + (STATE.agents.length + 1);
+  STATE.agents.push({
+    id, name, role, tool: `${name} (Simulado)`, status: 'pausado',
+    activity: 'Registrado e pronto para receber tarefas', cpu: 0, mem: '96 MB',
+    session: 'SES-' + Math.floor(890 + Math.random()*90), taskId: '—',
+    logs: [`${nowTime()} [INFO] Instância simulada registrada no ACC`]
+  });
+  STATE.selectedAgentId = id;
+  logActivity('agentes', name, 'Novo agente simulado registrado');
+  closeModal();
+  showToast('Agente registrado', `${name} adicionado à central.`, 'ok');
+  renderAll();
+}
+
+/* ==========================================================================
+   4. TELA: TAREFAS
+   ========================================================================== */
+function renderTarefas() {
+  const filtered = STATE.tasks.filter(t => {
+    const ms = STATE.taskFilter === 'todas' || t.status === STATE.taskFilter;
+    const mp = STATE.taskPrioFilter === 'todas' || t.priority === STATE.taskPrioFilter;
+    const q = STATE.taskSearch.toLowerCase();
+    const mq = t.title.toLowerCase().includes(q) || t.id.toLowerCase().includes(q) || t.agent.toLowerCase().includes(q);
+    return ms && mp && mq;
+  });
+  const selected = STATE.tasks.find(t => t.id === STATE.selectedTaskId) || filtered[0];
+
+  return `
+    <div class="toolbar">
+      <div class="tabs">
+        ${[['todas','Todas'],['fila','Fila'],['andamento','Em Andamento'],['concluida','Concluídas'],['falha','Falhas']].map(([k,l]) => `
+          <button class="tab-btn ${STATE.taskFilter===k?'active':''}" onclick="STATE.taskFilter='${k}';renderAll()">${l}</button>
+        `).join('')}
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <select class="select" onchange="STATE.taskPrioFilter=this.value;renderAll()">
+          <option value="todas" ${STATE.taskPrioFilter==='todas'?'selected':''}>Prioridade: Todas</option>
+          <option value="critica" ${STATE.taskPrioFilter==='critica'?'selected':''}>Crítica</option>
+          <option value="alta" ${STATE.taskPrioFilter==='alta'?'selected':''}>Alta</option>
+          <option value="media" ${STATE.taskPrioFilter==='media'?'selected':''}>Média</option>
+          <option value="baixa" ${STATE.taskPrioFilter==='baixa'?'selected':''}>Baixa</option>
+        </select>
+        <input class="input" placeholder="Buscar tarefa..." value="${escapeHtml(STATE.taskSearch)}" oninput="STATE.taskSearch=this.value;renderAll()">
+        <button class="btn btn-primary btn-sm" onclick="openNewTaskModal()">+ Nova Tarefa</button>
+      </div>
+    </div>
+
+    <div class="master-detail">
+      <div class="master-pane">
+        ${filtered.length === 0 ? `
+          <div class="empty-state">
+            <div class="mono">NENHUMA TAREFA CORRESPONDE AOS FILTROS</div>
+            <button class="btn btn-sm" onclick="STATE.taskFilter='todas';STATE.taskPrioFilter='todas';STATE.taskSearch='';renderAll()">Limpar filtros</button>
+          </div>
+        ` : `
+          <table class="tech-table">
+            <thead>
+              <tr><th>ID</th><th>Tarefa</th><th>Prioridade</th><th>Agente</th><th>Estado</th><th>Progresso</th></tr>
+            </thead>
+            <tbody>
+              ${filtered.map(t => `
+                <tr class="${selected && selected.id === t.id ? 'selected' : ''}" style="cursor:pointer;" onclick="STATE.selectedTaskId='${t.id}';renderAll()">
+                  <td class="mono text-3">${t.id}</td>
+                  <td><strong>${escapeHtml(t.title)}</strong></td>
+                  <td>${prioBarsHtml(t.priority)}</td>
+                  <td class="mono text-2">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                      ${getAgentLogoSvg(t.agent, 13)}
+                      <span>${escapeHtml(t.agent)}</span>
+                    </span>
+                  </td>
+                  <td>${taskStatusTag(t.status)}</td>
+                  <td style="width:110px;">
+                    <div class="progress-track"><div class="progress-fill ${t.status==='concluida'?'ok':t.status==='falha'?'err':''}" style="width:${t.progress}%"></div></div>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `}
+      </div>
+
+      <div class="detail-pane">
+        ${selected ? `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+              <div class="mono text-3" style="font-size:10px;">${selected.id} · DURAÇÃO ${selected.duration}</div>
+              <h2 style="margin:4px 0;font-size:15px;">${escapeHtml(selected.title)}</h2>
+            </div>
+            ${taskStatusTag(selected.status)}
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${selected.status !== 'concluida' ? `<button class="btn btn-primary btn-sm" onclick="advanceTask('${selected.id}')">${selected.status==='falha'?'Reexecutar':'Avançar / Concluir'}</button>` : ''}
+            <button class="btn btn-danger btn-sm" onclick="deleteTask('${selected.id}')">Remover</button>
+          </div>
+
+          <div class="kv-grid">
+            <div class="kv-cell">
+              <div class="kv-label">Agente Responsável</div>
+              <div class="kv-val" style="display:flex;align-items:center;gap:6px;">
+                ${getAgentLogoSvg(selected.agent, 14)}
+                <span>${escapeHtml(selected.agent)}</span>
+              </div>
+            </div>
+            <div class="kv-cell"><div class="kv-label">Prioridade</div><div class="kv-val">${selected.priority.toUpperCase()}</div></div>
+          </div>
+
+          <div>
+            <div class="mono text-3" style="font-size:10px;margin-bottom:6px;">HISTÓRICO DE EXECUÇÃO</div>
+            ${selected.steps.map(st => `
+              <div class="step-row">
+                <span class="status-dot ${st.done ? 'ok' : ''}"></span>
+                <span style="${st.done ? 'text-decoration:line-through;color:var(--text-3);' : ''}">${escapeHtml(st.t)}</span>
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div class="empty-state"><div class="mono text-3">SELECIONE UMA TAREFA</div></div>`}
+      </div>
+    </div>
+  `;
+}
+
+function advanceTask(id) {
+  const t = STATE.tasks.find(x => x.id === id);
+  if (!t) return;
+  if (t.status === 'falha' || t.status === 'fila') {
+    t.status = 'andamento';
+    t.progress = Math.max(t.progress, 45);
+    logActivity('tarefas', t.agent, `Tarefa ${t.id} iniciada / reexecutada`);
+  } else {
+    t.status = 'concluida';
+    t.progress = 100;
+    t.steps.forEach(s => s.done = true);
+    logActivity('tarefas', t.agent, `Tarefa ${t.id} marcada como concluída`);
+    showToast('Tarefa concluída', `${t.id}: ${t.title}`, 'ok');
+  }
+  renderAll();
+}
+
+function deleteTask(id) {
+  STATE.tasks = STATE.tasks.filter(x => x.id !== id);
+  logActivity('tarefas', 'Operador', `Tarefa ${id} removida da fila`);
+  renderAll();
+}
+
+function openNewTaskModal() {
+  openModal('NOVA TAREFA NA FILA', `
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <div class="mono text-3" style="font-size:10px;margin-bottom:4px;">TÍTULO DA TAREFA</div>
+        <input id="ntTitle" class="input" style="width:100%;" placeholder="Ex: Gerar documentação OpenAPI v2">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <div class="mono text-3" style="font-size:10px;margin-bottom:4px;">PRIORIDADE</div>
+          <select id="ntPrio" class="select" style="width:100%;">
+            <option value="baixa">Baixa</option>
+            <option value="media" selected>Média</option>
+            <option value="alta">Alta</option>
+            <option value="critica">Crítica</option>
+          </select>
+        </div>
+        <div>
+          <div class="mono text-3" style="font-size:10px;margin-bottom:4px;">AGENTE</div>
+          <select id="ntAgent" class="select" style="width:100%;">
+            ${STATE.agents.map(a => `<option value="${escapeHtml(a.name)}">${escapeHtml(a.name)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    </div>
+  `, `
+    <button class="btn" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="createNewTask()">Adicionar à Fila</button>
+  `);
+}
+
+function createNewTask() {
+  const title = document.getElementById('ntTitle').value.trim();
+  if (!title) return;
+  const id = 'TSK-' + (110 + STATE.tasks.length);
+  const agent = document.getElementById('ntAgent').value;
+  STATE.tasks.unshift({
+    id, title, priority: document.getElementById('ntPrio').value,
+    agent, status: 'fila', progress: 0, duration: '00m 00s',
+    steps: [{ t: 'Preparar contexto de execução', done: false }, { t: 'Executar tarefa principal', done: false }]
+  });
+  STATE.selectedTaskId = id;
+  logActivity('tarefas', agent, `Nova tarefa criada: ${id} — ${title}`);
+  closeModal();
+  showToast('Tarefa criada', `${id} adicionada à fila.`, 'ok');
+  renderAll();
+}
+
+/* ==========================================================================
+   5. TELA: EXECUTOR PC
+   ========================================================================== */
+function renderExecutor() {
+  const examples = [
+    { label: 'Abrir terminal no diretório do projeto', sensitive: false },
+    { label: 'Organizar capturas de tela por data', sensitive: false },
+    { label: 'Encerrar processos ociosos e limpar cache /tmp', sensitive: true },
+    { label: 'Alterar permissões de pasta do sistema', sensitive: true }
+  ];
+
+  return `
+    <div class="telemetry-strip" style="grid-template-columns:repeat(4,1fr);">
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Status do Executor</span>
+        <span class="telemetry-val ${STATE.executor.emergencyStopped ? 'text-err' : 'text-ok'}">${STATE.executor.emergencyStopped ? 'INTERROMPIDO' : STATE.executor.status}</span>
+      </div>
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Host Alvo</span>
+        <span class="telemetry-val" style="font-size:14px;">WORKSTATION-LOCAL</span>
+        <span class="telemetry-sub">Sandbox Simulada</span>
+      </div>
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Modo de Segurança</span>
+        <span class="telemetry-val" style="font-size:14px;">${STATE.settings.confirmSensitive ? 'CONFIRMAÇÃO ATIVA' : 'DIRETO'}</span>
+      </div>
+      <div class="telemetry-cell" style="justify-content:center;align-items:flex-end;">
+        <button class="btn ${STATE.executor.emergencyStopped ? 'btn-ok' : 'btn-danger'}" onclick="toggleEmergencyStop()">
+          ${STATE.executor.emergencyStopped ? 'Reativar Executor' : 'PARADA DE EMERGÊNCIA'}
+        </button>
+      </div>
+    </div>
+
+    <div class="executor-grid">
+      <div class="executor-panel">
+        <div class="mono text-3" style="font-size:10px;margin-bottom:8px;">COMANDO EM LINGUAGEM NATURAL</div>
+        <form onsubmit="event.preventDefault();runPcCommand(document.getElementById('pcCmdInput').value)" style="display:flex;gap:8px;margin-bottom:12px;">
+          <input id="pcCmdInput" class="input" style="flex:1;" placeholder="Descreva a ação no computador..." ${STATE.executor.emergencyStopped ? 'disabled' : ''}>
+          <button type="submit" class="btn btn-primary" ${STATE.executor.emergencyStopped ? 'disabled' : ''}>Executar</button>
+        </form>
+        <div class="mono text-3" style="font-size:10px;margin-bottom:6px;">EXEMPLOS CLICÁVEIS</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${examples.map(ex => `
+            <button class="btn" style="justify-content:space-between;" onclick="runPcCommand('${ex.label.replace(/'/g,"\\'")}', ${ex.sensitive})" ${STATE.executor.emergencyStopped ? 'disabled' : ''}>
+              <span>${ex.label}</span>
+              <span class="tag ${ex.sensitive ? 'tag-err' : ''}">${ex.sensitive ? 'SENSÍVEL' : 'COMUM'}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="executor-panel" style="background:var(--surface-1);">
+        <div class="mono text-3" style="font-size:10px;margin-bottom:8px;">VISUALIZADOR DE EXECUÇÃO SIMULADA</div>
+        ${STATE.executor.runningSteps.length === 0
+          ? `<div class="empty-state" style="padding:28px;"><div class="mono text-3">AGUARDANDO COMANDO</div></div>`
+          : STATE.executor.runningSteps.map(s => `
+              <div class="step-row">
+                <span class="status-dot ${s.done ? 'ok' : 'accent'}"></span>
+                <span style="flex:1;">${escapeHtml(s.text)}</span>
+                <span class="mono text-3">${s.done ? 'OK' : 'RUN'}</span>
+              </div>
+            `).join('')
         }
+      </div>
+    </div>
+
+    <div class="section-bar"><span>Histórico de Comandos do Executor</span></div>
+    <div class="table-wrap">
+      <table class="tech-table">
+        <thead><tr><th>ID</th><th>Horário</th><th>Comando</th><th>Risco</th><th>Estado</th><th style="text-align:right;">Ação</th></tr></thead>
+        <tbody>
+          ${STATE.executor.history.map(h => `
+            <tr>
+              <td class="mono text-3">${h.id}</td>
+              <td class="mono text-3">${h.time}</td>
+              <td>${escapeHtml(h.input)}</td>
+              <td><span class="tag ${h.risk==='ALTO'?'tag-err':''}">${h.risk}</span></td>
+              <td><span class="tag tag-ok">${h.status}</span></td>
+              <td style="text-align:right;"><button class="btn btn-xs" onclick="runPcCommand('${escapeHtml(h.input)}', ${h.risk==='ALTO'})">Reexecutar</button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function toggleEmergencyStop() {
+  STATE.executor.emergencyStopped = !STATE.executor.emergencyStopped;
+  if (STATE.executor.emergencyStopped) {
+    STATE.executor.runningSteps = [];
+    logActivity('estado', 'Executor PC', 'PARADA DE EMERGÊNCIA acionada pelo operador');
+    showToast('Parada de emergência', 'Execuções do PC foram bloqueadas.', 'err');
+  } else {
+    logActivity('estado', 'Executor PC', 'Executor PC reativado');
+    showToast('Executor reativado', 'Pronto para receber comandos.', 'ok');
+  }
+  renderAll();
+}
+
+function runPcCommand(text, forceSensitive = false) {
+  if (!text || !text.trim() || STATE.executor.emergencyStopped) return;
+  const low = text.toLowerCase();
+  const isSensitive = forceSensitive || low.includes('permiss') || low.includes('encerrar') || low.includes('limpar') || low.includes('apagar');
+
+  if (isSensitive && STATE.settings.confirmSensitive) {
+    openModal('CONFIRMAÇÃO DE AÇÃO SENSÍVEL', `
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="tag tag-err" style="align-self:flex-start;">RISCO ALTO · CONFIRMAÇÃO OBRIGATÓRIA</div>
+        <div>A ação solicitada modifica processos ou permissões do sistema local simulado:</div>
+        <div class="code-block">${escapeHtml(text)}</div>
+        <div class="text-2" style="font-size:12px;">Deseja aprovar a execução agora ou encaminhar para a Central de Aprovações?</div>
+      </div>
+    `, `
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn" onclick="sendPcCmdToApprovals('${text.replace(/'/g,"\\'")}')">Enviar para Aprovações</button>
+      <button class="btn btn-danger" onclick="closeModal();executePcSimulation('${text.replace(/'/g,"\\'")}', 'ALTO')">Aprovar e Executar</button>
+    `);
+    return;
+  }
+  executePcSimulation(text, isSensitive ? 'ALTO' : 'BAIXO');
+}
+
+function sendPcCmdToApprovals(text) {
+  const id = 'APR-0' + (STATE.approvals.length + STATE.approvalHistory.length + 1);
+  STATE.approvals.unshift({
+    id, agentId: null, agentName: 'Executor PC', risk: 'ALTO',
+    title: text, context: 'Solicitação encaminhada manualmente a partir do Executor PC.',
+    command: `acc-exec --sandbox "${text}"`, time: nowTime(), status: 'pendente'
+  });
+  logActivity('aprovacoes', 'Executor PC', `Comando encaminhado para aprovações (${id})`);
+  closeModal();
+  showToast('Enviado para Aprovações', `${id} aguardando revisão.`, 'warn');
+  renderAll();
+}
+
+function executePcSimulation(text, risk) {
+  STATE.executor.status = 'EXECUTANDO';
+  STATE.executor.runningSteps = [
+    { text: 'Validando sintaxe e permissões em sandbox', done: false },
+    { text: `Executando: ${text}`, done: false },
+    { text: 'Registrando telemetria e encerrando processo', done: false }
+  ];
+  renderAll();
+
+  setTimeout(() => { STATE.executor.runningSteps[0].done = true; renderAll(); }, 350);
+  setTimeout(() => { STATE.executor.runningSteps[1].done = true; renderAll(); }, 800);
+  setTimeout(() => {
+    STATE.executor.runningSteps[2].done = true;
+    STATE.executor.status = 'PRONTO';
+    STATE.executor.history.unshift({
+      id: 'CMD-' + Math.floor(410 + Math.random()*90),
+      time: nowTime(), input: text, risk, status: 'CONCLUIDO'
+    });
+    logActivity('executor', 'Executor PC', `Comando concluído: ${text}`);
+    showToast('Comando concluído', text, 'ok');
+    renderAll();
+  }, 1250);
+}
+
+/* ==========================================================================
+   6. TELA: AUTOMAÇÕES
+   ========================================================================== */
+function renderAutomacoes() {
+  const filtered = STATE.automations.filter(a => {
+    if (STATE.automationFilter === 'ativas') return a.active;
+    if (STATE.automationFilter === 'pausadas') return !a.active;
+    return true;
+  });
+  const simAuto = STATE.automations.find(a => a.id === STATE.simulatingAutoId) || STATE.automations[0];
+
+  return `
+    <div class="toolbar">
+      <div class="tabs">
+        ${[['todas','Todas'],['ativas','Ativas'],['pausadas','Pausadas']].map(([k,l]) => `
+          <button class="tab-btn ${STATE.automationFilter===k?'active':''}" onclick="STATE.automationFilter='${k}';renderAll()">${l}</button>
+        `).join('')}
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openNewAutomationModal()">+ Nova Automação</button>
+    </div>
+
+    <div class="section-bar">
+      <span>VISUALIZADOR DE FLUXO · ${simAuto ? escapeHtml(simAuto.name) : ''}</span>
+      <span class="mono text-3">${STATE.simulatingStage >= 0 ? 'SIMULANDO ESTÁGIO ' + (STATE.simulatingStage + 1) + '/3' : 'PRONTO'}</span>
+    </div>
+    <div class="flow-diagram">
+      <div class="flow-node ${STATE.simulatingStage===0?'active-step':STATE.simulatingStage>0?'done-step':''}">
+        <div class="mono text-3" style="font-size:10px;">01. GATILHO</div>
+        <div style="font-weight:600;margin-top:4px;">${simAuto ? escapeHtml(simAuto.trigger) : '—'}</div>
+      </div>
+      <div class="flow-connector ${STATE.simulatingStage>=1?'lit':''}"></div>
+      <div class="flow-node ${STATE.simulatingStage===1?'active-step':STATE.simulatingStage>1?'done-step':''}">
+        <div class="mono text-3" style="font-size:10px;">02. VERIFICAÇÃO · AGENTE</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+          ${simAuto ? getAgentLogoSvg(simAuto.agent || 'ACC Core', 15, true) : ''}
+          <div style="font-weight:600;">${simAuto ? escapeHtml(simAuto.condition) : '—'}</div>
+        </div>
+      </div>
+      <div class="flow-connector ${STATE.simulatingStage>=2?'lit':''}"></div>
+      <div class="flow-node ${STATE.simulatingStage===2?'active-step':STATE.simulatingStage>2?'done-step':''}">
+        <div class="mono text-3" style="font-size:10px;">03. AÇÃO</div>
+        <div style="font-weight:600;margin-top:4px;">${simAuto ? escapeHtml(simAuto.action) : '—'}</div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="tech-table">
+        <thead><tr><th>Estado</th><th>Automação</th><th>Gatilho → Ação</th><th>Execuções</th><th style="text-align:right;">Simulação</th></tr></thead>
+        <tbody>
+          ${filtered.map(a => `
+            <tr>
+              <td><button class="toggle ${a.active?'on':''}" onclick="toggleAutomation('${a.id}')" aria-label="Alternar"></button></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  ${getAgentLogoSvg(a.agent || 'ACC Core', 14, true)}
+                  <div>
+                    <strong>${escapeHtml(a.name)}</strong>
+                    <div class="mono text-3" style="font-size:10px;">${a.id} · ${escapeHtml(a.agent || 'ACC Core')}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="mono text-2" style="font-size:11px;">${escapeHtml(a.trigger)} → ${escapeHtml(a.action)}</td>
+              <td class="mono">${a.runs}</td>
+              <td style="text-align:right;"><button class="btn btn-xs" onclick="simulateAutomation('${a.id}')">Simular Fluxo</button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-bar" style="border-top:1px solid var(--border);"><span>Histórico de Execuções</span></div>
+    <div class="table-wrap">
+      <table class="tech-table">
+        <thead><tr><th>Horário</th><th>Automação</th><th>Resultado</th></tr></thead>
+        <tbody>
+          ${STATE.automationLogs.map(l => `
+            <tr>
+              <td class="mono text-3">${l.time}</td>
+              <td>${escapeHtml(l.auto)}</td>
+              <td class="mono text-2">${escapeHtml(l.result)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function toggleAutomation(id) {
+  const a = STATE.automations.find(x => x.id === id);
+  if (!a) return;
+  a.active = !a.active;
+  logActivity('automacoes', a.id, `Automação ${a.active ? 'ativada' : 'pausada'}: ${a.name}`);
+  renderAll();
+}
+
+function simulateAutomation(id) {
+  const a = STATE.automations.find(x => x.id === id);
+  if (!a) return;
+  STATE.simulatingAutoId = id;
+  STATE.simulatingStage = 0;
+  renderAll();
+  setTimeout(() => { STATE.simulatingStage = 1; renderAll(); }, 450);
+  setTimeout(() => { STATE.simulatingStage = 2; renderAll(); }, 900);
+  setTimeout(() => {
+    STATE.simulatingStage = 3;
+    a.runs++;
+    STATE.automationLogs.unshift({ time: nowTime(), auto: a.name, result: 'OK — Fluxo simulado com sucesso' });
+    logActivity('automacoes', a.id, `Simulação de fluxo concluída: ${a.name}`);
+    showToast('Fluxo simulado', a.name, 'ok');
+    renderAll();
+    setTimeout(() => { STATE.simulatingStage = -1; renderAll(); }, 800);
+  }, 1350);
+}
+
+function openNewAutomationModal() {
+  openModal('NOVA AUTOMAÇÃO', `
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div><div class="mono text-3" style="font-size:10px;margin-bottom:4px;">NOME</div><input id="autName" class="input" style="width:100%;" placeholder="Ex: Backup de configurações"></div>
+      <div><div class="mono text-3" style="font-size:10px;margin-bottom:4px;">GATILHO</div><input id="autTrig" class="input" style="width:100%;" placeholder="Ex: Ao finalizar tarefa crítica"></div>
+      <div><div class="mono text-3" style="font-size:10px;margin-bottom:4px;">CONDIÇÃO</div><input id="autCond" class="input" style="width:100%;" placeholder="Ex: Workspace sem alterações pendentes"></div>
+      <div><div class="mono text-3" style="font-size:10px;margin-bottom:4px;">AÇÃO</div><input id="autAct" class="input" style="width:100%;" placeholder="Ex: Exportar snapshot local"></div>
+    </div>
+  `, `
+    <button class="btn" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="createNewAutomation()">Criar Automação</button>
+  `);
+}
+
+function createNewAutomation() {
+  const name = document.getElementById('autName').value.trim();
+  if (!name) return;
+  const id = 'AUT-0' + (STATE.automations.length + 1);
+  STATE.automations.unshift({
+    id, name, active: true,
+    trigger: document.getElementById('autTrig').value.trim() || 'Manual',
+    condition: document.getElementById('autCond').value.trim() || 'Sempre',
+    action: document.getElementById('autAct').value.trim() || 'Notificar operador',
+    runs: 0
+  });
+  logActivity('automacoes', id, `Nova automação criada: ${name}`);
+  closeModal();
+  showToast('Automação criada', name, 'ok');
+  renderAll();
+}
+
+/* ==========================================================================
+   7. TELA: PHONEBOX (EXTENSÃO FÍSICA ANDROID INTERATIVA)
+   ========================================================================== */
+function renderPhoneBox() {
+  const pb = STATE.phonebox;
+  return `
+    <div class="sim-notice">
+      <span class="status-dot ${pb.connected ? 'ok' : 'err'}"></span>
+      <span>EXTENSÃO FÍSICA SIMULADA: Interaja diretamente com a tela do dispositivo à direita — aprovações e controles sincronizam com todo o ACC.</span>
+    </div>
+
+    <div class="phonebox-layout">
+      <div class="phonebox-config">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div class="mono text-3" style="font-size:10px;">DISPOSITIVO PAREADO</div>
+            <h3 style="margin:2px 0;font-size:15px;">Pixel 8 · Android 15 (Simulado)</h3>
+            <div class="mono text-2" style="font-size:11px;">${pb.connected ? pb.connectionType : 'Desconectado'} · Bateria ${pb.battery}%</div>
+          </div>
+          <span class="tag ${pb.connected ? 'tag-ok' : 'tag-err'}">${pb.connected ? 'CONECTADO' : 'OFFLINE'}</span>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="STATE.phonebox.connected=!STATE.phonebox.connected;logActivity('estado','PhoneBox',STATE.phonebox.connected?'Dispositivo reconectado':'Dispositivo desconectado');renderAll()">
+            ${pb.connected ? 'Simular Desconexão' : 'Reconectar Dispositivo'}
+          </button>
+          <button class="btn btn-primary btn-sm" onclick="openQrPairModal()">Parear Novo Celular (QR)</button>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px;">
+          <div class="mono text-3" style="font-size:10px;margin-bottom:8px;">LAYOUT DO PAINEL FÍSICO</div>
+          <div class="tabs">
+            ${[['grid','Grade 2x3'],['compact','Compacto'],['terminal','Terminal']].map(([k,l]) => `
+              <button class="tab-btn ${pb.layout===k?'active':''}" onclick="STATE.phonebox.layout='${k}';renderAll()">${l}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px;">
+          <div class="mono text-3" style="font-size:10px;margin-bottom:8px;">WIDGETS VISÍVEIS NA TELA</div>
+          ${[
+            ['telemetry', 'Telemetria do Host (CPU/RAM)'],
+            ['quickControls', 'Controles Rápidos (Foco / Pausar)'],
+            ['agentMonitor', 'Monitor de Agentes'],
+            ['notifications', 'Notificações Recentes']
+          ].map(([k, lbl]) => `
+            <div class="setting-row" style="padding:8px 0;">
+              <span>${lbl}</span>
+              <button class="toggle ${pb.widgets[k]?'on':''}" onclick="STATE.phonebox.widgets.${k}=!STATE.phonebox.widgets.${k};renderAll()"></button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="phonebox-stage">
+        <div class="mono text-3" style="font-size:10px;">PRÉVIA INTERATIVA DO HARDWARE</div>
+        <div class="phone-chassis">
+          <div class="phone-statusbar">
+            <span>ACC PHONEBOX</span>
+            <span>${pb.connected ? 'USB-C · ' + pb.battery + '%' : 'OFFLINE'}</span>
+          </div>
+
+          <div class="phone-screen">
+            ${!pb.connected ? `
+              <div class="empty-state" style="margin:auto;">
+                <div class="mono text-err">SEM CONEXÃO</div>
+                <div style="font-size:11px;color:#939CA6;">Reconecte o dispositivo para sincronizar o painel.</div>
+              </div>
+            ` : renderPhoneScreenContent()}
+          </div>
+
+          <div class="phone-pages-nav">
+            ${pb.pages.map((p, idx) => `
+              <button class="phone-page-btn ${pb.activePage===idx?'active':''}" onclick="STATE.phonebox.activePage=${idx};renderAll()">${p}</button>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPhoneScreenContent() {
+  const pb = STATE.phonebox;
+  if (pb.activePage === 0) {
+    return `
+      ${pb.widgets.telemetry ? `
+        <div class="phone-widget">
+          <div class="mono" style="font-size:9px;color:#939CA6;">HOST LOCAL</div>
+          <div class="mono" style="font-size:13px;margin-top:2px;">CPU ${STATE.system.cpu}% · RAM ${STATE.system.ram}%</div>
+        </div>
+      ` : ''}
+      ${pb.widgets.quickControls ? `
+        <div class="phone-grid-2">
+          <button class="btn btn-sm ${pb.focusMode?'btn-primary':''}" style="width:100%;" onclick="STATE.phonebox.focusMode=!STATE.phonebox.focusMode;showToast('PhoneBox','Modo Foco '+(STATE.phonebox.focusMode?'ativado':'desativado'),'accent');renderAll()">
+            ${pb.focusMode ? 'FOCO: ON' : 'MODO FOCO'}
+          </button>
+          <button class="btn btn-sm" style="width:100%;" onclick="pauseAllAgents()">PAUSAR AGENTES</button>
+        </div>
+      ` : ''}
+      ${pb.widgets.notifications ? `
+        <div class="phone-widget" style="flex:1;">
+          <div class="mono" style="font-size:9px;color:#939CA6;margin-bottom:6px;">NOTIFICAÇÕES (${STATE.notifications.length})</div>
+          ${STATE.notifications.slice(0,3).map(n => `
+            <div style="font-size:11px;padding:4px 0;border-bottom:1px solid #23282F;">
+              <div style="color:var(--accent);font-family:var(--font-mono);font-size:10px;">${escapeHtml(n.title)}</div>
+              <div style="color:#939CA6;">${escapeHtml(n.body)}</div>
+            </div>
+          `).join('') || '<div class="mono" style="font-size:10px;color:#626B75;">Nenhuma notificação</div>'}
+        </div>
+      ` : ''}
+    `;
+  }
+  if (pb.activePage === 1) {
+    return `
+      <div class="mono" style="font-size:10px;color:#939CA6;">AGENTES CONECTADOS (${STATE.agents.length})</div>
+      ${STATE.agents.map(a => `
+        <div class="phone-widget" style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${getAgentLogoSvg(a.name, 14, true)}
+            <div>
+              <div style="font-size:12px;font-weight:600;">${escapeHtml(a.name)}</div>
+              <div class="mono" style="font-size:9px;color:#939CA6;">${a.status.toUpperCase()}</div>
+            </div>
+          </div>
+          <button class="btn btn-xs" onclick="toggleAgentStatus('${a.id}')">${a.status==='trabalhando'?'Pausar':'Ativar'}</button>
+        </div>
+      `).join('')}
+    `;
+  }
+  // Página 03: Aprovações direto no celular
+  return `
+    <div class="mono" style="font-size:10px;color:#939CA6;">APROVAÇÕES PENDENTES (${STATE.approvals.length})</div>
+    ${STATE.approvals.length === 0 ? `<div class="empty-state" style="padding:30px 10px;"><div class="mono" style="font-size:11px;">TUDO APROVADO</div></div>` :
+      STATE.approvals.map(ap => `
+        <div class="phone-widget">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+            ${getAgentLogoSvg(ap.agentName, 13)}
+            <div class="mono" style="font-size:9px;color:var(--accent);">${ap.id} · ${escapeHtml(ap.agentName)}</div>
+          </div>
+          <div style="font-size:11px;margin:4px 0 8px;">${escapeHtml(ap.title)}</div>
+          <div class="phone-grid-2">
+            <button class="btn btn-xs btn-ok" onclick="handleApproval('${ap.id}', true)">APROVAR</button>
+            <button class="btn btn-xs btn-danger" onclick="handleApproval('${ap.id}', false)">REJEITAR</button>
+          </div>
+        </div>
+      `).join('')
+    }
+  `;
+}
+
+function openQrPairModal() {
+  openModal('PAREAMENTO PHONEBOX (SIMULADO)', `
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
+      <svg width="140" height="140" viewBox="0 0 140 140" style="background:#FFFFFF;padding:10px;">
+        <rect x="10" y="10" width="36" height="36" fill="none" stroke="#111315" stroke-width="6"/>
+        <rect x="20" y="20" width="16" height="16" fill="#111315"/>
+        <rect x="94" y="10" width="36" height="36" fill="none" stroke="#111315" stroke-width="6"/>
+        <rect x="104" y="20" width="16" height="16" fill="#111315"/>
+        <rect x="10" y="94" width="36" height="36" fill="none" stroke="#111315" stroke-width="6"/>
+        <rect x="20" y="104" width="16" height="16" fill="#111315"/>
+        <rect x="58" y="58" width="24" height="24" fill="#FF4D00"/>
+        <rect x="94" y="64" width="14" height="14" fill="#111315"/>
+        <rect x="64" y="98" width="16" height="16" fill="#111315"/>
+        <rect x="96" y="96" width="24" height="24" fill="#111315"/>
+      </svg>
+      <div class="mono" style="font-size:12px;">CÓDIGO LOCAL: ACC-8492-SYNC</div>
+      <div class="text-2" style="font-size:12px;">Escaneie no aplicativo ACC PhoneBox Android na mesma rede local.</div>
+    </div>
+  `, `<button class="btn btn-primary" onclick="STATE.phonebox.connected=true;closeModal();showToast('PhoneBox','Pareamento simulado concluído.','ok');renderAll()">Simular Pareamento</button>`);
+}
+
+/* ==========================================================================
+   8. TELA: APROVAÇÕES
+   ========================================================================== */
+function renderAprovacoes() {
+  return `
+    <div class="toolbar">
+      <div class="tabs">
+        <button class="tab-btn ${STATE.approvalTab==='pendentes'?'active':''}" onclick="STATE.approvalTab='pendentes';renderAll()">
+          Pendentes <span class="nav-badge accent">${STATE.approvals.length}</span>
+        </button>
+        <button class="tab-btn ${STATE.approvalTab==='historico'?'active':''}" onclick="STATE.approvalTab='historico';renderAll()">
+          Histórico (${STATE.approvalHistory.length})
+        </button>
+      </div>
+      <button class="btn btn-sm" onclick="simulateNewApproval()">+ Simular Nova Solicitação</button>
+    </div>
+
+    ${STATE.approvalTab === 'pendentes' ? (
+      STATE.approvals.length === 0 ? `
+        <div class="empty-state">
+          <div class="mono text-ok" style="font-size:13px;">NENHUMA APROVAÇÃO PENDENTE</div>
+          <div class="text-2">Todas as ações sensíveis foram revisadas.</div>
+          <button class="btn btn-sm" onclick="simulateNewApproval()">Simular nova solicitação</button>
+        </div>
+      ` : STATE.approvals.map(ap => `
+        <div class="approval-item">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+              ${getAgentLogoSvg(ap.agentName, 15, true)}
+              <span class="mono text-3">${ap.id}</span>
+              <span class="tag ${ap.risk==='ALTO'?'tag-err':'tag-warn'}">RISCO ${ap.risk}</span>
+              <span class="mono text-2" style="font-size:11px;">Solicitante: <strong>${escapeHtml(ap.agentName)}</strong> · ${ap.time}</span>
+            </div>
+            <div style="font-weight:700;font-size:14px;margin-bottom:4px;">${escapeHtml(ap.title)}</div>
+            <div class="text-2" style="font-size:12px;">${escapeHtml(ap.context)}</div>
+            <div class="code-block">${escapeHtml(ap.command)}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;min-width:120px;">
+            <button class="btn btn-ok" onclick="handleApproval('${ap.id}', true)">Aprovar</button>
+            <button class="btn btn-danger" onclick="handleApproval('${ap.id}', false)">Rejeitar</button>
+          </div>
+        </div>
+      `).join('')
+    ) : `
+      <div class="table-wrap">
+        <table class="tech-table">
+          <thead><tr><th>ID</th><th>Horário</th><th>Solicitante</th><th>Ação</th><th>Decisão</th></tr></thead>
+          <tbody>
+            ${STATE.approvalHistory.map(h => `
+              <tr>
+                <td class="mono text-3">${h.id}</td>
+                <td class="mono text-3">${h.time}</td>
+                <td class="mono">
+                  <span style="display:inline-flex;align-items:center;gap:6px;">
+                    ${getAgentLogoSvg(h.agentName, 13)}
+                    <span>${escapeHtml(h.agentName)}</span>
+                  </span>
+                </td>
+                <td>${escapeHtml(h.title)}</td>
+                <td><span class="tag ${h.decision==='APROVADO'?'tag-ok':'tag-err'}">${h.decision}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `}
+  `;
+}
+
+function handleApproval(id, approved) {
+  const idx = STATE.approvals.findIndex(a => a.id === id);
+  if (idx === -1) return;
+  const ap = STATE.approvals.splice(idx, 1)[0];
+  STATE.approvalHistory.unshift({ ...ap, time: nowTime(), decision: approved ? 'APROVADO' : 'REJEITADO' });
+
+  if (ap.agentId) {
+    const ag = STATE.agents.find(a => a.id === ap.agentId);
+    if (ag) {
+      ag.status = approved ? 'trabalhando' : 'pausado';
+      ag.activity = approved ? `Executando ação aprovada: ${ap.title}` : `Ação rejeitada pelo operador — pausado`;
+      ag.logs.push(`${nowTime()} [${approved ? 'OK' : 'WARN'}] ${ap.id} ${approved ? 'aprovada' : 'rejeitada'} pelo operador`);
+    }
+  }
+  logActivity('aprovacoes', ap.agentName, `${ap.id} ${approved ? 'APROVADA' : 'REJEITADA'}: ${ap.title}`);
+  showToast(approved ? 'Solicitação aprovada' : 'Solicitação rejeitada', `${ap.id} — ${ap.agentName}`, approved ? 'ok' : 'warn');
+  renderAll();
+}
+
+function simulateNewApproval() {
+  const id = 'APR-0' + (STATE.approvals.length + STATE.approvalHistory.length + 1);
+  STATE.approvals.unshift({
+    id, agentId: 'AG-02', agentName: 'Codex', risk: 'MEDIO',
+    title: 'Atualizar snapshot de testes de regressão',
+    context: 'Foram detectadas 4 diferenças de contrato na API v2.',
+    command: 'vitest run --update-snapshots src/api/',
+    time: nowTime(), status: 'pendente'
+  });
+  logActivity('aprovacoes', 'Codex', `Nova solicitação simulada criada (${id})`);
+  pushNotification('Nova aprovação pendente', `${id} solicitada por Codex`, 'warn');
+  renderAll();
+}
+
+/* ==========================================================================
+   9. TELA: ATIVIDADE
+   ========================================================================== */
+function renderAtividade() {
+  const cats = [
+    ['todos','Todos'],['agentes','Agentes'],['tarefas','Tarefas'],['executor','Executor PC'],
+    ['erros','Erros'],['aprovacoes','Aprovações'],['automacoes','Automações'],['estado','Estado']
+  ];
+  const filtered = STATE.activity.filter(ev => {
+    const mc = STATE.activityFilter === 'todos' || ev.cat === STATE.activityFilter;
+    const q = STATE.activitySearch.toLowerCase();
+    return mc && (ev.msg.toLowerCase().includes(q) || ev.origin.toLowerCase().includes(q));
+  });
+
+  return `
+    <div class="toolbar">
+      <div class="tabs">
+        ${cats.map(([k,l]) => `<button class="tab-btn ${STATE.activityFilter===k?'active':''}" onclick="STATE.activityFilter='${k}';renderAll()">${l}</button>`).join('')}
+      </div>
+      <div style="display:flex;gap:8px;">
+        <input class="input" placeholder="Buscar na timeline..." value="${escapeHtml(STATE.activitySearch)}" oninput="STATE.activitySearch=this.value;renderAll()">
+        <button class="btn btn-sm" onclick="exportActivityLog()">Exportar Log</button>
+      </div>
+    </div>
+
+    <div>
+      ${filtered.length === 0 ? `<div class="empty-state"><div class="mono">NENHUM EVENTO REGISTRADO</div></div>` :
+        filtered.map(ev => `
+          <div class="timeline-row">
+            <span class="mono text-3">${ev.time}</span>
+            <span><span class="tag ${ev.cat==='erros'?'tag-err':ev.cat==='aprovacoes'?'tag-accent':''}">${ev.cat}</span></span>
+            <span class="mono text-2 tl-origin" style="display:inline-flex;align-items:center;gap:6px;">
+              ${getAgentLogoSvg(ev.origin, 13)}
+              <span>${escapeHtml(ev.origin)}</span>
+            </span>
+            <span>${escapeHtml(ev.msg)}</span>
+          </div>
+        `).join('')
       }
-      requestAnimationFrame(renderMatrix);
+    </div>
+  `;
+}
+
+function exportActivityLog() {
+  const txt = STATE.activity.map(e => `[${e.time}] [${e.cat.toUpperCase()}] (${e.origin}) ${e.msg}`).join('\n');
+  openModal('EXPORTAÇÃO DE LOG (SIMULADO)', `
+    <div class="console-box" style="max-height:320px;white-space:pre-wrap;">${escapeHtml(txt)}</div>
+  `, `<button class="btn btn-primary" onclick="closeModal();showToast('Log exportado','Arquivo acc-activity.log gerado localmente.','ok')">Fechar</button>`);
+}
+
+/* ==========================================================================
+   10. TELA: CONFIGURAÇÕES (9 SEÇÕES OBRIGATÓRIAS)
+   ========================================================================== */
+function renderConfiguracoes() {
+  const sections = [
+    ['geral', 'Geral'],
+    ['aparencia', 'Aparência'],
+    ['agentes', 'Agentes e integrações'],
+    ['executor', 'Executor PC'],
+    ['phonebox', 'PhoneBox'],
+    ['privacidade', 'Privacidade e segurança'],
+    ['permissoes', 'Permissões'],
+    ['logs', 'Logs'],
+    ['inicializacao', 'Inicialização do sistema']
+  ];
+
+  const s = STATE.settings;
+  let body = '';
+
+  if (STATE.settingsSection === 'geral') {
+    body = `
+      <h3 style="margin-top:0;">Geral</h3>
+      <div class="setting-row">
+        <div><strong>Modo Supervisionado</strong><div class="text-2" style="font-size:12px;">Exibe confirmação humana para ações críticas de agentes.</div></div>
+        <button class="toggle ${s.supervisedMode?'on':''}" onclick="STATE.settings.supervisedMode=!STATE.settings.supervisedMode;renderAll()"></button>
+      </div>
+      <div class="setting-row">
+        <div><strong>Restaurar Estado Inicial da Simulação</strong><div class="text-2" style="font-size:12px;">Reinicia agentes, tarefas, aprovações e histórico para os valores padrão.</div></div>
+        <button class="btn btn-danger btn-sm" onclick="STATE=createInitialState();applyAppearance();showToast('Simulação restaurada','Todos os dados voltaram ao estado inicial.','ok');renderAll()">Restaurar Tudo</button>
+      </div>
+    `;
+  } else if (STATE.settingsSection === 'aparencia') {
+    body = `
+      <h3 style="margin-top:0;">Aparência</h3>
+      <div class="setting-row">
+        <div><strong>Tema da Interface</strong><div class="text-2" style="font-size:12px;">Grafite Profundo (escuro) ou Claro Técnico.</div></div>
+        <div class="tabs">
+          <button class="tab-btn ${s.theme==='dark'?'active':''}" onclick="STATE.settings.theme='dark';applyAppearance();renderAll()">Grafite Escuro</button>
+          <button class="tab-btn ${s.theme==='light'?'active':''}" onclick="STATE.settings.theme='light';applyAppearance();renderAll()">Claro Técnico</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><strong>Cor de Destaque Proprietária</strong><div class="text-2" style="font-size:12px;">Aplicada com rigor em indicadores, foco e ações primárias.</div></div>
+        <div class="tabs">
+          <button class="tab-btn ${s.accent==='orange'?'active':''}" onclick="STATE.settings.accent='orange';applyAppearance();renderAll()">Laranja Sinal</button>
+          <button class="tab-btn ${s.accent==='acid'?'active':''}" onclick="STATE.settings.accent='acid';applyAppearance();renderAll()">Verde Ácido</button>
+          <button class="tab-btn ${s.accent==='electric'?'active':''}" onclick="STATE.settings.accent='electric';applyAppearance();renderAll()">Azul Elétrico</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><strong>Densidade de Informação</strong><div class="text-2" style="font-size:12px;">Ajusta espaçamento de tabelas e painéis.</div></div>
+        <div class="tabs">
+          <button class="tab-btn ${s.density==='default'?'active':''}" onclick="STATE.settings.density='default';applyAppearance();renderAll()">Padrão</button>
+          <button class="tab-btn ${s.density==='compact'?'active':''}" onclick="STATE.settings.density='compact';applyAppearance();renderAll()">Compacta</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><strong>Estilo das Logos dos Agentes</strong><div class="text-2" style="font-size:12px;">Alterna instantaneamente entre cores de marca flat ou monocromático técnico.</div></div>
+        <div class="tabs">
+          <button class="tab-btn ${s.logoStyle==='brand'?'active':''}" onclick="STATE.settings.logoStyle='brand';applyAppearance();renderAll()">Cores de Marca (Flat)</button>
+          <button class="tab-btn ${s.logoStyle==='mono'?'active':''}" onclick="STATE.settings.logoStyle='mono';applyAppearance();renderAll()">Monocromático Técnico</button>
+        </div>
+      </div>
+    `;
+  } else if (STATE.settingsSection === 'agentes') {
+    const providers = [
+      { name: 'Claude Code', vendor: 'Anthropic · CLI Local (Simulado)' },
+      { name: 'Gemini', vendor: 'Google · Gemini CLI (Simulado)' },
+      { name: 'Codex', vendor: 'OpenAI · Codex Runner (Simulado)' },
+      { name: 'Cursor', vendor: 'Cursor · Background Agent (Simulado)' },
+      { name: 'OpenCode', vendor: 'OpenCode · Open-Source Agent (Simulado)' }
+    ];
+    body = `
+      <h3 style="margin-top:0;">Agentes e Integrações (Simulado)</h3>
+      <div class="text-2" style="margin-bottom:14px;">Ative ou pause as pontes locais simuladas para cada provedor de agente. Nenhuma chave de API real é armazenada ou enviada.</div>
+      ${providers.map(p => `
+        <div class="setting-row">
+          <div style="display:flex;align-items:center;gap:12px;">
+            ${getAgentLogoSvg(p.name, 18, true)}
+            <div>
+              <strong>${p.name}</strong>
+              <div class="mono text-3" style="font-size:11px;">${p.vendor}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="tag ${s.integrations[p.name]?'tag-ok':''}">${s.integrations[p.name]?'PONTE ATIVA':'DESATIVADO'}</span>
+            <button class="toggle ${s.integrations[p.name]?'on':''}" onclick="STATE.settings.integrations['${p.name}']=!STATE.settings.integrations['${p.name}'];renderAll()"></button>
+          </div>
+        </div>
+      `).join('')}
+      <div class="setting-row"><span>Limite simultâneo de agentes ativos</span><span class="mono">4 instâncias</span></div>
+      <div class="setting-row"><span>Timeout de sessão ociosa</span><span class="mono">30 minutos</span></div>
+    `;
+  } else if (STATE.settingsSection === 'executor') {
+    body = `
+      <h3 style="margin-top:0;">Executor PC</h3>
+      <div class="setting-row">
+        <div><strong>Confirmar ações sensíveis</strong><div class="text-2" style="font-size:12px;">Abre modal de revisão antes de executar comandos destrutivos.</div></div>
+        <button class="toggle ${s.confirmSensitive?'on':''}" onclick="STATE.settings.confirmSensitive=!STATE.settings.confirmSensitive;renderAll()"></button>
+      </div>
+    `;
+  } else if (STATE.settingsSection === 'phonebox') {
+    body = `
+      <h3 style="margin-top:0;">PhoneBox</h3>
+      <div class="setting-row">
+        <div><strong>Sincronização automática via USB-C / LAN</strong><div class="text-2" style="font-size:12px;">Mantém widgets e aprovações espelhados em tempo real.</div></div>
+        <button class="toggle ${s.phoneAutoSync?'on':''}" onclick="STATE.settings.phoneAutoSync=!STATE.settings.phoneAutoSync;renderAll()"></button>
+      </div>
+    `;
+  } else if (STATE.settingsSection === 'privacidade') {
+    body = `
+      <h3 style="margin-top:0;">Privacidade e Segurança</h3>
+      <div class="setting-row">
+        <div><strong>Armazenamento estritamente local</strong><div class="text-2" style="font-size:12px;">Nenhum log ou comando sai desta máquina.</div></div>
+        <button class="toggle ${s.localOnlyLogs?'on':''}" onclick="STATE.settings.localOnlyLogs=!STATE.settings.localOnlyLogs;renderAll()"></button>
+      </div>
+    `;
+  } else if (STATE.settingsSection === 'permissoes') {
+    body = `
+      <h3 style="margin-top:0;">Permissões do Ecossistema</h3>
+      <div class="setting-row"><span>Acesso ao Sistema de Arquivos (Workspace)</span><button class="toggle ${s.permFS?'on':''}" onclick="STATE.settings.permFS=!STATE.settings.permFS;renderAll()"></button></div>
+      <div class="setting-row"><span>Execução de Shell Local (Sandbox)</span><button class="toggle ${s.permShell?'on':''}" onclick="STATE.settings.permShell=!STATE.settings.permShell;renderAll()"></button></div>
+      <div class="setting-row"><span>Acesso à Rede Externa por Agentes</span><button class="toggle ${s.permNet?'on':''}" onclick="STATE.settings.permNet=!STATE.settings.permNet;renderAll()"></button></div>
+    `;
+  } else if (STATE.settingsSection === 'logs') {
+    body = `
+      <h3 style="margin-top:0;">Logs do Sistema</h3>
+      <div class="setting-row">
+        <span>Nível de verbosidade</span>
+        <select class="select" onchange="STATE.settings.logLevel=this.value;renderAll()">
+          <option value="INFO" ${s.logLevel==='INFO'?'selected':''}>INFO</option>
+          <option value="DEBUG" ${s.logLevel==='DEBUG'?'selected':''}>DEBUG</option>
+          <option value="WARN" ${s.logLevel==='WARN'?'selected':''}>WARN</option>
+        </select>
+      </div>
+    `;
+  } else {
+    body = `
+      <h3 style="margin-top:0;">Inicialização do Sistema</h3>
+      <div class="setting-row">
+        <div><strong>Iniciar ACC com o sistema operacional</strong><div class="text-2" style="font-size:12px;">Executa em segundo plano na bandeja do sistema (simulado).</div></div>
+        <button class="toggle ${s.autoStart?'on':''}" onclick="STATE.settings.autoStart=!STATE.settings.autoStart;renderAll()"></button>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="settings-layout">
+      <div class="settings-nav">
+        ${sections.map(([k, l]) => `
+          <button class="nav-item ${STATE.settingsSection===k?'active':''}" onclick="STATE.settingsSection='${k}';renderAll()">${l}</button>
+        `).join('')}
+      </div>
+      <div class="settings-body">${body}</div>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   11. TELA: SOBRE
+   ========================================================================== */
+function renderSobre() {
+  return `
+    <div class="about-hero">
+      <svg class="acc-emblem" width="56" height="56" viewBox="0 0 24 24" fill="none">
+        <path d="M2 8V2H8M16 2H22V8M22 16V22H16M8 22H2V16" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M12 7L17 12L12 17L7 12Z" fill="var(--accent)"/>
+      </svg>
+      <div>
+        <h1 style="margin:0;font-size:20px;letter-spacing:0.04em;">ACC — AGENT CONTROL CENTER</h1>
+        <div class="mono text-2" style="font-size:12px;margin-top:4px;">Versão v0.9.4-prototype · Execução Local Simulada (HTML/CSS/JS Puros)</div>
+      </div>
+    </div>
+
+    <div class="about-grid">
+      <div class="about-col">
+        <div class="mono text-3" style="font-size:10px;margin-bottom:8px;">ARQUITETURA E PRINCÍPIOS</div>
+        <p class="text-2" style="margin-top:0;">
+          O ACC foi concebido como uma central pessoal de controle para desenvolvedores e operadores que coordenam múltiplos agentes de IA, automações locais e extensões físicas (PhoneBox).
+        </p>
+        <p class="text-2">
+          Sua linguagem visual elimina ruído decorativo em favor de precisão geométrica, contraste claro, supervisão humana explícita e resposta imediata.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
+          <button class="btn btn-sm" onclick="openInfoModal('Documentação','A documentação técnica do ACC descreve o protocolo local de orquestração de agentes, sandbox do Executor PC e especificação do PhoneBox.')">Documentação</button>
+          <button class="btn btn-sm" onclick="openInfoModal('Repositório GitHub','github.com/acc-project/agent-control-center (link demonstrativo do protótipo).')">Repositório GitHub</button>
+          <button class="btn btn-sm" onclick="openInfoModal('Notas de Versão','v0.9.4-prototype: Protótipo navegável completo com 11 telas, estado reativo local, temas dinâmicos e PhoneBox interativo.')">Notas de Versão</button>
+          <button class="btn btn-sm" onclick="openInfoModal('Diretrizes de Segurança','Ações sensíveis exigem aprovação humana explícita. Nenhuma chamada de rede externa é realizada neste protótipo.')">Diretrizes de Segurança</button>
+        </div>
+      </div>
+
+      <div class="about-col">
+        <div class="mono text-3" style="font-size:10px;margin-bottom:8px;">ATALHOS DE TECLADO</div>
+        <table class="tech-table">
+          <tbody>
+            <tr><td>Paleta de Comandos / Busca Global</td><td class="mono" style="text-align:right;"><span class="kbd">Ctrl+K</span> / <span class="kbd">Cmd+K</span></td></tr>
+            <tr><td>Fechar Modal / Painel</td><td class="mono" style="text-align:right;"><span class="kbd">ESC</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function openInfoModal(title, text) {
+  openModal(title.toUpperCase(), `<p style="margin:0;color:var(--text-2);line-height:1.6;">${escapeHtml(text)}</p>`, `<button class="btn btn-primary" onclick="closeModal()">Fechar</button>`);
+}
+
+/* ==========================================================================
+   AÇÕES GLOBAIS E PALETA DE COMANDOS (CTRL+K)
+   ========================================================================== */
+function pauseAllAgents() {
+  let count = 0;
+  STATE.agents.forEach(a => {
+    if (a.status === 'trabalhando') { a.status = 'pausado'; a.cpu = 0; count++; }
+  });
+  logActivity('agentes', 'ACC Core', `Pausa global executada (${count} agente(s) afetado(s))`);
+  showToast('Agentes pausados', `${count} agente(s) ativo(s) foram pausados.`, 'warn');
+  renderAll();
+}
+
+function openCommandPalette() {
+  const routes = [
+    ['inicio', 'Ir para Início'], ['assistente', 'Ir para Assistente'], ['agentes', 'Ir para Agentes'],
+    ['tarefas', 'Ir para Tarefas'], ['executor', 'Ir para Executor PC'], ['automacoes', 'Ir para Automações'],
+    ['phonebox', 'Ir para PhoneBox'], ['aprovacoes', 'Ir para Aprovações'], ['atividade', 'Ir para Atividade'],
+    ['configuracoes', 'Ir para Configurações'], ['sobre', 'Ir para Sobre']
+  ];
+  openModal('PALETA DE COMANDOS (CTRL+K)', `
+    <input id="cmdPalInput" class="input" style="width:100%;margin-bottom:10px;" placeholder="Digite para filtrar telas ou ações..." oninput="filterCmdPalette(this.value)">
+    <div id="cmdPalList" style="display:flex;flex-direction:column;gap:4px;">
+      ${routes.map(([id, lbl]) => `
+        <button class="btn btn-ghost" style="justify-content:space-between;" data-label="${lbl.toLowerCase()}" onclick="closeModal();navigate('${id}')">
+          <span>${lbl}</span><span class="mono text-3">/${id}</span>
+        </button>
+      `).join('')}
+      <button class="btn btn-ghost" style="justify-content:space-between;" data-label="pausar todos agentes" onclick="closeModal();pauseAllAgents()">
+        <span>Ação: Pausar todos os agentes ativos</span><span class="mono text-accent">AÇÃO</span>
+      </button>
+    </div>
+  `, `<button class="btn" onclick="closeModal()">Fechar</button>`);
+  setTimeout(() => { const i = document.getElementById('cmdPalInput'); if (i) i.focus(); }, 30);
+}
+
+function filterCmdPalette(q) {
+  const low = q.toLowerCase();
+  document.querySelectorAll('#cmdPalList button').forEach(b => {
+    b.style.display = b.getAttribute('data-label').includes(low) ? 'flex' : 'none';
+  });
+}
+
+/* ==========================================================================
+   INICIALIZAÇÃO, RELÓGIO E TELEMETRIA AO VIVO
+   ========================================================================== */
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    openCommandPalette();
+  }
+  if (e.key === 'Escape') {
+    closeModal();
+    closeDrawer();
+    document.getElementById('notifDrawer').classList.remove('open');
+  }
+  const tag = document.activeElement ? document.activeElement.tagName : '';
+  const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (!inField && !document.getElementById('modalBackdrop').classList.contains('open')) {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepRoute(1);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepRoute(-1);
     }
-    requestAnimationFrame(renderMatrix);
+  }
+});
 
-    function speak(text) {
-      if (!voiceEnabled || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "pt-BR";
-      u.rate = 1.04;
-      u.onstart = () => { speaking = true; };
-      u.onend = () => { speaking = false; };
-      window.speechSynthesis.speak(u);
-    }
+function tickSystem() {
+  document.getElementById('liveClock').textContent = nowTime();
+  // Variação suave e realista da telemetria simulada
+  const delta = Math.floor(Math.random() * 5) - 2;
+  STATE.system.cpu = Math.max(8, Math.min(78, STATE.system.cpu + delta));
+  STATE.system.ram = Math.max(35, Math.min(72, STATE.system.ram + (Math.random() > 0.7 ? (Math.random() > 0.5 ? 1 : -1) : 0)));
+  const el = document.getElementById('telCpuRam');
+  if (el) el.textContent = `CPU ${STATE.system.cpu}% · RAM ${STATE.system.ram}%`;
+}
 
-    function toggleVoice(e) {
-      if (e) e.stopPropagation();
-      voiceEnabled = !voiceEnabled;
-      document.getElementById("voiceBtn").classList.toggle("active", voiceEnabled);
-      document.getElementById("voiceLabel").textContent = voiceEnabled ? "VOZ JARVIS: ON" : "VOZ JARVIS: OFF";
-      if (voiceEnabled) speak("Matriz ativa. Monitorando seu ecossistema de agentes.");
-      else if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); speaking = false; }
-    }
-
-    function startListening() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { document.getElementById("capSub").textContent = "Voz indisponível neste navegador."; return; }
-      if (!voiceEnabled) {
-        voiceEnabled = true;
-        document.getElementById("voiceBtn").classList.add("active");
-        document.getElementById("voiceLabel").textContent = "VOZ JARVIS: ON";
-      }
-      try {
-        const rec = new SR();
-        rec.lang = "pt-BR";
-        setMode("listening", "OUVINDO VOCÊ...", "Diga: aprovar, rejeitar, resolver ou status");
-        rec.onresult = (ev) => {
-          const cmd = ev.results[0][0].transcript.toLowerCase();
-          document.getElementById("capSub").textContent = 'Comando: "' + cmd + '"';
-          handleVoice(cmd);
-        };
-        rec.onerror = () => { renderUI(); document.getElementById("capSub").textContent = "Microfone exige HTTPS no celular."; };
-        rec.onend = () => { if (mode === "listening") renderUI(); };
-        rec.start();
-      } catch (_) { renderUI(); }
-    }
-
-    async function handleVoice(cmd) {
-      const pending = state.approvals[0];
-      const errAgent = state.agents.find(a => a.status === "error");
-      if (/(aprovar|autorizar|pode|sim|libera|confirma)/.test(cmd) && pending) {
-        await decideApproval(pending.id, "approved");
-        speak("Autorizado.");
-      } else if (/(rejeitar|negar|não|nao|bloquear|cancela)/.test(cmd) && pending) {
-        await decideApproval(pending.id, "rejected");
-        speak("Rejeitado.");
-      } else if (/(resolver|limpar|corrigido)/.test(cmd) && errAgent) {
-        await resolveAgent(errAgent.id);
-        speak("Incidente resolvido.");
-      } else if (/(status|resumo|relat)/.test(cmd)) {
-        const autoCount = state.events.filter(e => e.title.startsWith("[AUTO-APROVADO]")).length;
-        speak(`${state.agents.length} agentes ativos, ${autoCount} rotinas filtradas automaticamente e ${state.approvals.length} pendências.`);
-        renderUI();
-      } else {
-        speak("Comando não reconhecido.");
-        renderUI();
-      }
-    }
-
-    async function decideApproval(id, decision) {
-      await apiFetch(`/api/v1/approvals/${id}/decide`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision })
-      });
-      await refreshAll();
-    }
-
-    async function resolveAgent(agentId) {
-      await apiFetch(`/api/v1/agents/${agentId}/resolve`, { method: "POST" });
-      await refreshAll();
-    }
-
-    async function loadPolicyUI() {
-      const pol = await apiFetch("/api/v1/policies").then(r => r.json());
-      document.getElementById("polLimit").value = pol.max_auto_approve_brl ?? 100;
-      document.getElementById("polKeywords").value = (pol.critical_keywords || []).join(", ");
-    }
-
-    async function savePolicyUI() {
-      const limit = parseFloat(document.getElementById("polLimit").value || "100");
-      const kws = document.getElementById("polKeywords").value.split(",").map(s => s.trim()).filter(Boolean);
-      await apiFetch("/api/v1/policies", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ max_auto_approve_brl: limit, critical_keywords: kws })
-      });
-      speak("Políticas de risco atualizadas.");
-    }
-
-    function toggleDrawer() {
-      const d = document.getElementById("drawer");
-      d.classList.toggle("open");
-      if (d.classList.contains("open")) loadPolicyUI();
-    }
-
-    function renderUI(wsMsg) {
-      const pending = state.approvals[0];
-      const errAgent = state.agents.find(a => a.status === "error");
-      const card = document.getElementById("alertCard");
-      const actions = document.getElementById("alertActions");
-      const autoCount = state.events.filter(e => e.title.startsWith("[AUTO-APROVADO]")).length;
-
-      document.getElementById("agentCount").textContent = `${state.agents.length} AGENTES`;
-      document.getElementById("sAgents").textContent = state.agents.length;
-      document.getElementById("sAuto").textContent = autoCount;
-      document.getElementById("sCrit").textContent = state.approvals.length;
-
-      if (pending) {
-        card.classList.add("visible");
-        document.getElementById("alertBadge").textContent = "FILTRO ESCALOU • APROVAÇÃO";
-        document.getElementById("alertAgent").textContent = pending.agent_name;
-        document.getElementById("alertTitle").textContent = pending.title;
-        document.getElementById("alertReason").textContent =
-          (pending.payload && pending.payload._policy_reason) || pending.description || "Ação crítica.";
-        actions.replaceChildren();
-        const approveButton = document.createElement("button");
-        approveButton.className = "btn btn-approve";
-        approveButton.textContent = "APROVAR";
-        approveButton.addEventListener("click", () => decideApproval(pending.id, "approved"));
-        const rejectButton = document.createElement("button");
-        rejectButton.className = "btn btn-reject";
-        rejectButton.textContent = "REJEITAR";
-        rejectButton.addEventListener("click", () => decideApproval(pending.id, "rejected"));
-        actions.append(approveButton, rejectButton);
-        setMode("approval", "INTERVENÇÃO NECESSÁRIA", "Toque na matriz para responder por voz");
-        if (lastSpokenId !== pending.id) {
-          lastSpokenId = pending.id;
-          speak(`Atenção. ${pending.agent_name} pede autorização para ${pending.title}.`);
-        }
-      } else if (errAgent) {
-        const lastErr = state.events.find(e => e.agent_id === errAgent.id && e.event_type === "error.raised");
-        card.classList.add("visible");
-        document.getElementById("alertBadge").textContent = "PROBLEMA NO AGENTE";
-        document.getElementById("alertAgent").textContent = errAgent.name;
-        document.getElementById("alertTitle").textContent = lastErr ? lastErr.title : "Falha na execução";
-        document.getElementById("alertReason").textContent = "Agente interrompeu o fluxo e aguarda resolução.";
-        actions.replaceChildren();
-        const resolveButton = document.createElement("button");
-        resolveButton.className = "btn btn-resolve";
-        resolveButton.textContent = "MARCAR COMO RESOLVIDO";
-        resolveButton.addEventListener("click", () => resolveAgent(errAgent.id));
-        actions.append(resolveButton);
-        setMode("error", "FALHA DETECTADA", "Intervenção humana necessária");
-      } else {
-        card.classList.remove("visible");
-        if (wsMsg && wsMsg.event_type === "approval.auto_approved") {
-          clearTimeout(autoTimer);
-          setMode("auto", "FILTRO AUTO-APROVOU", `${wsMsg.agent_name}: ${wsMsg.title}`);
-          autoTimer = setTimeout(() => setMode("idle", "SISTEMA AUTÔNOMO ATIVO", `${autoCount} rotinas filtradas`), 2500);
-        } else {
-          setMode("idle", "SISTEMA AUTÔNOMO ATIVO", `${autoCount} rotinas filtradas sem interrupção`);
-        }
-      }
-
-      const feed = document.getElementById("feedList");
-      feed.replaceChildren();
-      state.events.slice(0, 25).forEach(ev => {
-        const isAuto = ev.title.startsWith("[AUTO-APROVADO]");
-        const cls = isAuto ? "auto" : (ev.event_type === "error.raised" ? "err" : (ev.event_type === "approval.required" ? "crit" : ""));
-        const item = document.createElement("div");
-        item.className = `item ${cls}`;
-        const agent = document.createElement("strong");
-        agent.textContent = ev.agent_name;
-        const title = document.createElement("span");
-        title.textContent = ` • ${ev.title}`;
-        item.append(agent, title);
-        feed.append(item);
-      });
-    }
-
-    async function refreshAll(wsMsg) {
-      const [agents, approvals, events] = await Promise.all([
-        apiFetch("/api/v1/agents").then(r => r.json()),
-        apiFetch("/api/v1/approvals?status=pending").then(r => r.json()),
-        apiFetch("/api/v1/events?limit=40").then(r => r.json())
-      ]);
-      state = { agents, approvals, events };
-      renderUI(wsMsg);
-    }
-
-    function connectWS() {
-      const proto = location.protocol === "https:" ? "wss:" : "ws:";
-      const ws = new WebSocket(`${proto}//${location.host}/ws`);
-      ws.onmessage = (ev) => { try { refreshAll(JSON.parse(ev.data)); } catch (_) { refreshAll(); } };
-      ws.onclose = (event) => { if (event.code === 1008) { showAuthGate("Sessão expirada. Entre novamente."); return; } if (sessionReady) setTimeout(connectWS, 2000); };
-    }
-
-    if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
-    initializeSession();
-  </script>
+window.onload = function () {
+  applyAppearance();
+  renderAll();
+  initGestureNavigation();
+  tickSystem();
+  setInterval(tickSystem, 2000);
+  setInterval(() => {
+    if (STATE.route === 'agentes' && REAL_AGENTS_LOADED) loadRealAgents(true);
+  }, 15000);
+};
+</script>
 </body>
 </html>

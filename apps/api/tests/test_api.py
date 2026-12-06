@@ -148,3 +148,83 @@ def test_browser_session_rejects_cross_origin_mutation():
         json={"require_human_on_unknown": True},
     )
     assert response.status_code == 403
+
+def test_agent_presence_uses_heartbeat_age():
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    assert main.calculate_agent_presence(now, now) == "online"
+    assert main.calculate_agent_presence(now - timedelta(seconds=90), now) == "online"
+    assert main.calculate_agent_presence(now - timedelta(seconds=91), now) == "inactive"
+    assert main.calculate_agent_presence(now - timedelta(minutes=3), now) == "inactive"
+    assert main.calculate_agent_presence(now - timedelta(minutes=3, seconds=1), now) == "offline"
+    assert main.calculate_agent_presence(None, now) == "unknown"
+
+
+def test_agent_presence_handles_naive_database_timestamps():
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    naive_seen = datetime(2026, 12, 6, 11, 59)
+    assert main.calculate_agent_presence(naive_seen, now) == "online"
+
+
+def test_agent_heartbeat_registers_and_refreshes_presence_without_changing_activity():
+    from datetime import datetime, timedelta, timezone
+    from app import models
+
+    agent_id = "heartbeat-test-agent"
+    old_activity = datetime.now(timezone.utc) - timedelta(days=2)
+    db = TestingSessionLocal()
+    db.add(models.Agent(id=agent_id, name="Agente Heartbeat", status="error", last_seen=old_activity))
+    db.commit()
+    db.close()
+
+    first = client.post(
+        "/api/v1/agents/heartbeat",
+        headers=HEADERS,
+        json={"agent_id": agent_id, "agent_name": "Agente Heartbeat"},
+    )
+    assert first.status_code == 200
+    assert first.json()["accepted"] is True
+
+    listed = client.get("/api/v1/agents", headers=HEADERS)
+    agent = next(item for item in listed.json() if item["id"] == agent_id)
+    assert agent["presence"] == "online"
+    assert agent["status"] == "error"
+    assert datetime.fromisoformat(agent["last_seen"]).date() == old_activity.date()
+    assert datetime.fromisoformat(agent["last_heartbeat"]) is not None
+
+    second = client.post(
+        "/api/v1/agents/heartbeat",
+        headers=HEADERS,
+        json={"agent_id": agent_id, "agent_name": "Agente Heartbeat Atualizado"},
+    )
+    assert second.status_code == 200
+    refreshed = client.get("/api/v1/agents", headers=HEADERS)
+    agent = next(item for item in refreshed.json() if item["id"] == agent_id)
+    assert agent["name"] == "Agente Heartbeat Atualizado"
+    assert agent["presence"] == "online"
+    assert agent["status"] == "error"
+
+
+def test_agents_without_heartbeat_have_unknown_presence():
+    from app import models
+
+    db = TestingSessionLocal()
+    db.add(models.Agent(id="legacy-no-heartbeat", name="Agente legado", status="online"))
+    db.commit()
+    db.close()
+
+    response = client.get("/api/v1/agents", headers=HEADERS)
+    agent = next(item for item in response.json() if item["id"] == "legacy-no-heartbeat")
+    assert agent["presence"] == "unknown"
+    assert agent["last_heartbeat"] is None
+
+
+def test_agent_heartbeat_requires_authentication():
+    response = client.post(
+        "/api/v1/agents/heartbeat",
+        json={"agent_id": "no-auth-agent", "agent_name": "Sem Autenticacao"},
+    )
+    assert response.status_code == 401

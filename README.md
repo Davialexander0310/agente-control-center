@@ -6,7 +6,7 @@
 
 Núcleo local de governança Human-in-the-Loop para supervisionar agentes de IA. O ACC recebe eventos, aplica políticas, registra solicitações de aprovação e apresenta alertas em uma interface web que também pode ser aberta em um celular.
 
-> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes básicos, políticas, aprovações e WebSocket. Executor Windows, automações completas, tarefas próprias e pareamento PhoneBox ainda estão em desenvolvimento.
+> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes básicos, políticas, aprovações e WebSocket. Existe um conector inicial do Windows Executor que mantém a presença via heartbeat; execução de ações locais, automações completas, tarefas próprias e pareamento PhoneBox ainda estão em desenvolvimento.
 
 ## Arquitetura atual
 
@@ -27,7 +27,8 @@ flowchart LR
 - Registro de agentes, eventos e aprovações em SQLite.
 - Decisão humana de aprovações.
 - Atualizações de estado por WebSocket.
-- SDK Python para enviar eventos e aguardar decisões.
+- SDK Python para enviar eventos, aguardar decisões e manter heartbeat.
+- Conector inicial do Windows Executor para registrar presença do processo local no ACC (sem executar comandos nesta versão).
 - Interface web com alertas, histórico e controle por voz quando o navegador oferece suporte.
 
 ## Segurança e acesso

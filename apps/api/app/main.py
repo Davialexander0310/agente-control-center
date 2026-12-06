@@ -7,16 +7,32 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 from app import models
 from app.database import Base, engine, get_db
 from app.policy import evaluate_action_policy, load_policy, save_policy
-from app.schemas.events import ApprovalDecision, EventCreate, SessionLogin
+from app.schemas.events import AgentHeartbeat, ApprovalDecision, EventCreate, SessionLogin
 from app.ws import manager
 
 Base.metadata.create_all(bind=engine)
+
+
+def ensure_agent_heartbeat_column() -> None:
+    """Add the heartbeat timestamp to existing SQLite databases safely."""
+    inspector = inspect(engine)
+    if "agents" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("agents")}
+    if "last_heartbeat" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE agents ADD COLUMN last_heartbeat DATETIME"))
+
+
+ensure_agent_heartbeat_column()
 
 for env_path in (
     Path(__file__).resolve().parents[1] / ".env",
@@ -60,14 +76,22 @@ def verify_api_key(
     return "browser_session"
 
 
-app = FastAPI(title="Agent Control Center Core", version="0.6.0")
-
 WEB_INDEX = Path(__file__).resolve().parents[2] / "web" / "index.html"
+WEB_ASSETS = Path(__file__).resolve().parents[2] / "web" / "assets"
+
+app = FastAPI(title="Agent Control Center Core", version="0.6.0")
+app.mount("/assets", StaticFiles(directory=WEB_ASSETS, check_dir=False), name="assets")
 
 
 @app.get("/")
 def serve_ui():
-    return FileResponse(WEB_INDEX)
+    html = WEB_INDEX.read_text(encoding="utf-8")
+    html = html.replace(
+        "<title>ACC — Agent Control Center (Simulação Local)</title>",
+        "<title>ACC — Agent Control Center</title>",
+    )
+    html = html.replace("</body>", "\n<style>\n#acc-auth-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(8,10,12,.97);font-family:Inter,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;color:#f2f4f0}\n#acc-auth-overlay[hidden]{display:none}\n#acc-auth-card{width:min(420px,100%);padding:30px;background:#16191d;border:1px solid #343b46;border-radius:4px;box-shadow:0 24px 80px rgba(0,0,0,.45)}\n#acc-auth-mark{display:flex;align-items:center;gap:12px;margin-bottom:30px}\n#acc-auth-symbol{width:34px;height:34px;display:grid;place-items:center;border:2px solid #ff4d00;color:#ff4d00;font-weight:800;font-size:17px;transform:rotate(45deg)}\n#acc-auth-symbol span{transform:rotate(-45deg)}\n#acc-auth-brand{font:700 14px/1.2 Consolas,monospace;letter-spacing:.12em}\n#acc-auth-kicker{margin:0 0 8px;color:#ff6a2b;font:600 10px Consolas,monospace;letter-spacing:.12em;text-transform:uppercase}\n#acc-auth-title{margin:0 0 8px;font-size:24px;line-height:1.2}\n#acc-auth-copy{margin:0 0 24px;color:#9aa3ae;font-size:13px;line-height:1.6}\n#acc-auth-form label{display:block;margin-bottom:7px;color:#c4cbd2;font-size:11px;font-weight:600}\n#acc-auth-key{width:100%;height:42px;padding:0 12px;background:#0f1215;border:1px solid #343b46;border-radius:3px;color:#f2f4f0;font:13px Consolas,monospace;outline:none}\n#acc-auth-key:focus{border-color:#ff4d00}\n#acc-auth-submit{width:100%;height:40px;margin-top:12px;border:1px solid #ff4d00;border-radius:3px;background:#ff4d00;color:#fff;font-size:12px;font-weight:700;cursor:pointer}\n#acc-auth-submit:disabled{opacity:.6;cursor:wait}\n#acc-auth-status{min-height:18px;margin:12px 0 0;color:#e5a93b;font-size:11px;line-height:1.5}\n#acc-auth-foot{margin-top:22px;padding-top:14px;border-top:1px solid #262b33;color:#68717c;font:10px Consolas,monospace;letter-spacing:.04em}\n#acc-logout{position:fixed;z-index:9998;top:8px;right:10px;padding:5px 9px;border:1px solid #343b46;border-radius:3px;background:#16191d;color:#9aa3ae;font:11px Consolas,monospace;cursor:pointer}\n#acc-logout:hover{border-color:#ff4d00;color:#f2f4f0}\n@media(max-width:520px){#acc-auth-card{padding:22px}}\n</style>\n<div id=\"acc-auth-overlay\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"acc-auth-title\">\n  <div id=\"acc-auth-card\">\n    <div id=\"acc-auth-mark\"><div id=\"acc-auth-symbol\"><span>A</span></div><div id=\"acc-auth-brand\">AGENT CONTROL CENTER</div></div>\n    <p id=\"acc-auth-kicker\">Acesso protegido</p>\n    <h1 id=\"acc-auth-title\">Entre no seu ACC.</h1>\n    <p id=\"acc-auth-copy\">Informe a chave de acesso configurada neste computador para iniciar sua sessão.</p>\n    <form id=\"acc-auth-form\">\n      <label for=\"acc-auth-key\">CHAVE DE ACESSO</label>\n      <input id=\"acc-auth-key\" name=\"api_key\" type=\"password\" autocomplete=\"off\" spellcheck=\"false\" required minlength=\"16\" maxlength=\"256\" placeholder=\"Cole sua chave de acesso\">\n      <button id=\"acc-auth-submit\" type=\"submit\">Acessar painel</button>\n      <p id=\"acc-auth-status\" role=\"status\" aria-live=\"polite\"></p>\n    </form>\n    <div id=\"acc-auth-foot\">SESSÃO PRIVADA · EXPIRA EM 8 HORAS</div>\n  </div>\n</div>\n<button id=\"acc-logout\" type=\"button\" hidden>Sair</button>\n<script>\n(function(){\n  const overlay=document.getElementById(\"acc-auth-overlay\");\n  const form=document.getElementById(\"acc-auth-form\");\n  const keyInput=document.getElementById(\"acc-auth-key\");\n  const submit=document.getElementById(\"acc-auth-submit\");\n  const status=document.getElementById(\"acc-auth-status\");\n  const logout=document.getElementById(\"acc-logout\");\n  if(!overlay||!form||!keyInput||!submit||!status||!logout)return;\n  function showLogin(message){\n    overlay.hidden=false;\n    logout.hidden=true;\n    status.textContent=message||\"\";\n    keyInput.focus();\n  }\n  function showApp(){\n    overlay.hidden=true;\n    logout.hidden=false;\n  }\n  async function checkSession(){\n    try{\n      const response=await fetch(\"/api/v1/session\",{credentials:\"same-origin\",cache:\"no-store\"});\n      if(response.ok){showApp();return;}\n      showLogin(\"Sua sessão expirou ou ainda não foi iniciada.\");\n    }catch(error){\n      showLogin(\"Não foi possível conectar ao ACC. Verifique se o servidor está ativo.\");\n    }\n  }\n  form.addEventListener(\"submit\",async function(event){\n    event.preventDefault();\n    const apiKey=keyInput.value.trim();\n    if(apiKey.length<16){status.textContent=\"A chave informada é muito curta.\";return;}\n    submit.disabled=true;\n    submit.textContent=\"Validando...\";\n    status.textContent=\"\";\n    try{\n      const response=await fetch(\"/api/v1/session\",{\n        method:\"POST\",\n        credentials:\"same-origin\",\n        headers:{\"Content-Type\":\"application/json\"},\n        body:JSON.stringify({api_key:apiKey})\n      });\n      const data=await response.json().catch(function(){return {};});\n      keyInput.value=\"\";\n      if(!response.ok){\n        status.textContent=response.status===401?\"Chave incorreta. Confira e tente novamente.\":(data.detail||\"Não foi possível iniciar a sessão.\");\n        return;\n      }\n      await checkSession();\n    }catch(error){\n      keyInput.value=\"\";\n      status.textContent=\"Falha de conexão. Confira se o ACC está em execução.\";\n    }finally{\n      submit.disabled=false;\n      submit.textContent=\"Acessar painel\";\n    }\n  });\n  logout.addEventListener(\"click\",async function(){\n    try{await fetch(\"/api/v1/session\",{method:\"DELETE\",credentials:\"same-origin\"});}\n    finally{showLogin(\"Sessão encerrada.\");}\n  });\n  checkSession();\n})();\n</script>\n" + "</body>", 1)
+    return HTMLResponse(content=html)
 
 
 @app.get("/manifest.json")
@@ -250,6 +274,57 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
     }
 
 
+def calculate_agent_presence(last_heartbeat: datetime | None, now: datetime | None = None) -> str:
+    """Estimate connectivity from heartbeat only; task activity is not a health signal."""
+    if last_heartbeat is None:
+        return "unknown"
+
+    reference = now or datetime.now(timezone.utc)
+    seen = last_heartbeat
+    if seen.tzinfo is None:
+        seen = seen.replace(tzinfo=timezone.utc)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=timezone.utc)
+
+    age_seconds = max(0, (reference - seen).total_seconds())
+    if age_seconds <= 90:
+        return "online"
+    if age_seconds <= 180:
+        return "inactive"
+    return "offline"
+
+
+@app.post("/api/v1/agents/heartbeat", dependencies=[Depends(verify_api_key)])
+async def agent_heartbeat(heartbeat: AgentHeartbeat, db: Session = Depends(get_db)) -> dict:
+    now = datetime.now(timezone.utc)
+    agent = db.query(models.Agent).filter(models.Agent.id == heartbeat.agent_id).first()
+    if not agent:
+        agent = models.Agent(
+            id=heartbeat.agent_id,
+            name=heartbeat.agent_name,
+            status="online",
+            last_seen=None,
+            last_heartbeat=now,
+        )
+        db.add(agent)
+    else:
+        agent.name = heartbeat.agent_name
+        agent.last_heartbeat = now
+
+    db.commit()
+    await manager.broadcast({
+        "type": "state_updated",
+        "event_type": "agent.heartbeat",
+        "agent_id": agent.id,
+        "agent_name": agent.name,
+    })
+    return {
+        "accepted": True,
+        "agent_id": agent.id,
+        "received_at": now.isoformat(),
+    }
+
+
 @app.get("/api/v1/agents", dependencies=[Depends(verify_api_key)])
 def list_agents(db: Session = Depends(get_db)) -> list[dict]:
     agents = db.query(models.Agent).order_by(models.Agent.last_seen.desc()).all()
@@ -258,11 +333,12 @@ def list_agents(db: Session = Depends(get_db)) -> list[dict]:
             "id": a.id,
             "name": a.name,
             "status": a.status,
+            "presence": calculate_agent_presence(a.last_heartbeat),
             "last_seen": a.last_seen.isoformat() if a.last_seen else None,
+            "last_heartbeat": a.last_heartbeat.isoformat() if a.last_heartbeat else None,
         }
         for a in agents
     ]
-
 
 @app.post("/api/v1/agents/{agent_id}/resolve", dependencies=[Depends(verify_api_key)])
 async def resolve_agent_error(agent_id: str, db: Session = Depends(get_db)) -> dict:
