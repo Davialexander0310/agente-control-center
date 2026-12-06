@@ -148,3 +148,22 @@ def test_browser_session_rejects_cross_origin_mutation():
         json={"require_human_on_unknown": True},
     )
     assert response.status_code == 403
+
+def test_agent_presence_uses_last_contact_age():
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    assert main.calculate_agent_presence(now, now) == "online"
+    assert main.calculate_agent_presence(now - timedelta(seconds=120), now) == "online"
+    assert main.calculate_agent_presence(now - timedelta(seconds=121), now) == "inactive"
+    assert main.calculate_agent_presence(now - timedelta(minutes=15), now) == "inactive"
+    assert main.calculate_agent_presence(now - timedelta(minutes=15, seconds=1), now) == "offline"
+    assert main.calculate_agent_presence(None, now) == "unknown"
+
+
+def test_agent_presence_handles_naive_database_timestamps():
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    naive_seen = datetime(2026, 12, 6, 11, 59)
+    assert main.calculate_agent_presence(naive_seen, now) == "online"
