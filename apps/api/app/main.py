@@ -259,14 +259,36 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
     }
 
 
+def calculate_agent_presence(last_seen: datetime | None, now: datetime | None = None) -> str:
+    """Estimate presence from the last event/contact; this is not a process health check."""
+    if last_seen is None:
+        return "unknown"
+
+    reference = now or datetime.now(timezone.utc)
+    seen = last_seen
+    if seen.tzinfo is None:
+        seen = seen.replace(tzinfo=timezone.utc)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=timezone.utc)
+
+    age_seconds = max(0, (reference - seen).total_seconds())
+    if age_seconds <= 120:
+        return "online"
+    if age_seconds <= 900:
+        return "inactive"
+    return "offline"
+
+
 @app.get("/api/v1/agents", dependencies=[Depends(verify_api_key)])
 def list_agents(db: Session = Depends(get_db)) -> list[dict]:
+    now = datetime.now(timezone.utc)
     agents = db.query(models.Agent).order_by(models.Agent.last_seen.desc()).all()
     return [
         {
             "id": a.id,
             "name": a.name,
             "status": a.status,
+            "presence": calculate_agent_presence(a.last_seen, now),
             "last_seen": a.last_seen.isoformat() if a.last_seen else None,
         }
         for a in agents
