@@ -7,9 +7,9 @@ if (-not (Test-Path ".env") -and (Test-Path "..\..\.env.example")) {
     Write-Host "[AVISO] apps\api\.env criado a partir de .env.example." -ForegroundColor Yellow
 }
 
-$EnvPath = Join-Path $RootDir "apps\\api\\.env"
+$EnvPath = Join-Path $RootDir "apps\api\.env"
 $ApiKey = (Get-Content $EnvPath -ErrorAction SilentlyContinue |
-    Where-Object { $_ -match "^\\s*ACC_API_KEY\\s*=" } |
+    Where-Object { $_ -match "^\s*ACC_API_KEY\s*=" } |
     ForEach-Object { ($_ -split "=", 2)[1].Trim().Trim('"').Trim("'") } |
     Select-Object -First 1)
 
@@ -20,9 +20,9 @@ if (-not $ApiKey -or $ApiKey -eq "coloque-sua-chave-secreta-aqui") {
     $RandomGenerator.Dispose()
     $ApiKey = [Convert]::ToBase64String($RandomBytes).TrimEnd("=").Replace("+", "-").Replace("/", "_")
 
-    $EnvLines = @(Get-Content $EnvPath -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch "^\\s*ACC_API_KEY\\s*=" })
+    $EnvLines = @(Get-Content $EnvPath -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch "^\s*ACC_API_KEY\s*=" })
     $EnvLines += "ACC_API_KEY=$ApiKey"
-    [System.IO.File]::WriteAllLines($EnvPath, $EnvLines, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllLines($EnvPath, $EnvLines, ([System.Text.UTF8Encoding]::new($false)))
 
     Write-Host "[SEGURANCA] Uma chave aleatoria foi criada e salva em apps\\api\\.env." -ForegroundColor Green
     Write-Host "Copie a chave abaixo para configurar seus agentes:" -ForegroundColor Yellow
@@ -42,7 +42,7 @@ $UseHttps = (Test-Path $CertFile) -and (Test-Path $KeyFile)
 $Proto = if ($UseHttps) { "https" } else { "http" }
 
 Write-Host ""
-Write-Host "=== AGENT CONTROL CENTER (JARVIS CORE) ===" -ForegroundColor Cyan
+Write-Host "=== AGENT CONTROL CENTER (ACC CORE) ===" -ForegroundColor Cyan
 Write-Host "Painel PC      : ${Proto}://127.0.0.1:8000"
 Write-Host "Painel Celular : ${Proto}://${LanIP}:8000" -ForegroundColor Green
 Write-Host "Chave da API   : configurada (nao exibida)" -ForegroundColor DarkGray
