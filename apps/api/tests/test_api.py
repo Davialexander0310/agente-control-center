@@ -1,6 +1,6 @@
 ﻿import os
 
-os.environ["ACC_API_KEY"] = "test-secret-key"
+os.environ["ACC_API_KEY"] = "test-secret-key-123"
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -10,7 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app import main
 from app.database import Base, get_db
 
-main.API_KEY = "test-secret-key"
+main.API_KEY = "test-secret-key-123"
 
 SQLALCHEMY_DATABASE_URL = "sqlite://"
 engine = create_engine(
@@ -32,7 +32,7 @@ def override_get_db():
 
 main.app.dependency_overrides[get_db] = override_get_db
 client = TestClient(main.app)
-HEADERS = {"X-API-Key": "test-secret-key"}
+HEADERS = {"X-API-Key": "test-secret-key-123"}
 
 
 def test_health_check():
@@ -91,6 +91,7 @@ def test_escalates_critical_action_and_decides():
 
     dec = client.post(
         f"/api/v1/approvals/{approval_id}/decide",
+        headers=HEADERS,
         json={"decision": "approved"},
     )
     assert dec.status_code == 200
@@ -109,6 +110,38 @@ def test_error_raised_and_resolved():
             "title": "Timeout na API externa",
         },
     )
-    res = client.post("/api/v1/agents/worker-err/resolve")
+    res = client.post("/api/v1/agents/worker-err/resolve", headers=HEADERS)
     assert res.status_code == 200
     assert res.json()["status"] == "online"
+
+
+def test_private_routes_require_authentication():
+    assert client.get("/api/v1/agents").status_code == 401
+    assert client.get("/api/v1/events").status_code == 401
+    assert client.get("/api/v1/approvals").status_code == 401
+    assert client.get("/api/v1/policies").status_code == 401
+    assert client.put("/api/v1/policies", json={}).status_code == 401
+    assert client.post("/api/v1/agents/unknown/resolve").status_code == 401
+
+
+def test_browser_session_authenticates_private_routes():
+    browser = TestClient(main.app)
+    login = browser.post("/api/v1/session", json={"api_key": "test-secret-key-123"})
+    assert login.status_code == 200
+    assert "httponly" in login.headers.get("set-cookie", "").lower()
+    assert browser.get("/api/v1/agents").status_code == 200
+    assert browser.get("/api/v1/session").json()["authenticated"] is True
+    assert browser.delete("/api/v1/session").status_code == 200
+    assert browser.get("/api/v1/agents").status_code == 401
+
+
+def test_browser_session_rejects_cross_origin_mutation():
+    browser = TestClient(main.app)
+    login = browser.post("/api/v1/session", json={"api_key": "test-secret-key-123"})
+    assert login.status_code == 200
+    response = browser.put(
+        "/api/v1/policies",
+        headers={"Origin": "https://attacker.example"},
+        json={"require_human_on_unknown": True},
+    )
+    assert response.status_code == 403
