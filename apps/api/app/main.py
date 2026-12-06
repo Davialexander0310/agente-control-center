@@ -9,6 +9,7 @@ from uuid import uuid4
 from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 from app import models
@@ -18,6 +19,20 @@ from app.schemas.events import AgentHeartbeat, ApprovalDecision, EventCreate, Se
 from app.ws import manager
 
 Base.metadata.create_all(bind=engine)
+
+
+def ensure_agent_heartbeat_column() -> None:
+    """Add the heartbeat timestamp to existing SQLite databases safely."""
+    inspector = inspect(engine)
+    if "agents" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("agents")}
+    if "last_heartbeat" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE agents ADD COLUMN last_heartbeat DATETIME"))
+
+
+ensure_agent_heartbeat_column()
 
 for env_path in (
     Path(__file__).resolve().parents[1] / ".env",
@@ -259,22 +274,22 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
     }
 
 
-def calculate_agent_presence(last_seen: datetime | None, now: datetime | None = None) -> str:
-    """Estimate presence from the last event/contact; this is not a process health check."""
-    if last_seen is None:
+def calculate_agent_presence(last_heartbeat: datetime | None, now: datetime | None = None) -> str:
+    """Estimate connectivity from heartbeat only; task activity is not a health signal."""
+    if last_heartbeat is None:
         return "unknown"
 
     reference = now or datetime.now(timezone.utc)
-    seen = last_seen
+    seen = last_heartbeat
     if seen.tzinfo is None:
         seen = seen.replace(tzinfo=timezone.utc)
     if reference.tzinfo is None:
         reference = reference.replace(tzinfo=timezone.utc)
 
     age_seconds = max(0, (reference - seen).total_seconds())
-    if age_seconds <= 120:
+    if age_seconds <= 90:
         return "online"
-    if age_seconds <= 900:
+    if age_seconds <= 180:
         return "inactive"
     return "offline"
 
@@ -288,12 +303,12 @@ async def agent_heartbeat(heartbeat: AgentHeartbeat, db: Session = Depends(get_d
             id=heartbeat.agent_id,
             name=heartbeat.agent_name,
             status="online",
-            last_seen=now,
+            last_heartbeat=now,
         )
         db.add(agent)
     else:
         agent.name = heartbeat.agent_name
-        agent.last_seen = now
+        agent.last_heartbeat = now
 
     db.commit()
     await manager.broadcast({
@@ -311,19 +326,18 @@ async def agent_heartbeat(heartbeat: AgentHeartbeat, db: Session = Depends(get_d
 
 @app.get("/api/v1/agents", dependencies=[Depends(verify_api_key)])
 def list_agents(db: Session = Depends(get_db)) -> list[dict]:
-    now = datetime.now(timezone.utc)
     agents = db.query(models.Agent).order_by(models.Agent.last_seen.desc()).all()
     return [
         {
             "id": a.id,
             "name": a.name,
             "status": a.status,
-            "presence": calculate_agent_presence(a.last_seen, now),
+            "presence": calculate_agent_presence(a.last_heartbeat),
             "last_seen": a.last_seen.isoformat() if a.last_seen else None,
+            "last_heartbeat": a.last_heartbeat.isoformat() if a.last_heartbeat else None,
         }
         for a in agents
     ]
-
 
 @app.post("/api/v1/agents/{agent_id}/resolve", dependencies=[Depends(verify_api_key)])
 async def resolve_agent_error(agent_id: str, db: Session = Depends(get_db)) -> dict:
