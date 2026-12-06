@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app import models
 from app.database import Base, engine, get_db
 from app.policy import evaluate_action_policy, load_policy, save_policy
-from app.schemas.events import ApprovalDecision, EventCreate, SessionLogin
+from app.schemas.events import AgentHeartbeat, ApprovalDecision, EventCreate, SessionLogin
 from app.ws import manager
 
 Base.metadata.create_all(bind=engine)
@@ -277,6 +277,36 @@ def calculate_agent_presence(last_seen: datetime | None, now: datetime | None = 
     if age_seconds <= 900:
         return "inactive"
     return "offline"
+
+
+@app.post("/api/v1/agents/heartbeat", dependencies=[Depends(verify_api_key)])
+async def agent_heartbeat(heartbeat: AgentHeartbeat, db: Session = Depends(get_db)) -> dict:
+    now = datetime.now(timezone.utc)
+    agent = db.query(models.Agent).filter(models.Agent.id == heartbeat.agent_id).first()
+    if not agent:
+        agent = models.Agent(
+            id=heartbeat.agent_id,
+            name=heartbeat.agent_name,
+            status="online",
+            last_seen=now,
+        )
+        db.add(agent)
+    else:
+        agent.name = heartbeat.agent_name
+        agent.last_seen = now
+
+    db.commit()
+    await manager.broadcast({
+        "type": "state_updated",
+        "event_type": "agent.heartbeat",
+        "agent_id": agent.id,
+        "agent_name": agent.name,
+    })
+    return {
+        "accepted": True,
+        "agent_id": agent.id,
+        "received_at": now.isoformat(),
+    }
 
 
 @app.get("/api/v1/agents", dependencies=[Depends(verify_api_key)])
