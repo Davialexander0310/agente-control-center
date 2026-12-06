@@ -1,12 +1,10 @@
-"""ACC Windows Executor connectivity process.
-
-This first version only announces presence to ACC. It does not execute
-commands, control applications, or collect machine telemetry.
-"""
+"""ACC Windows Executor with a small, approval-gated action allowlist."""
 import logging
 import os
+import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +18,53 @@ AGENT_ID = os.getenv("ACC_AGENT_ID", "pc-executor-01")
 AGENT_NAME = os.getenv("ACC_AGENT_NAME", "ACC Windows Executor")
 BASE_URL = os.getenv("ACC_API_BASE_URL", "http://127.0.0.1:8000")
 HEARTBEAT_INTERVAL = float(os.getenv("ACC_HEARTBEAT_INTERVAL", "30"))
+POLL_INTERVAL = float(os.getenv("ACC_TASK_POLL_INTERVAL", "2"))
+
+
+def execute_task(task: dict) -> tuple[str, str]:
+    """Execute only explicitly supported, fixed actions. Never invoke a shell."""
+    action = task.get("action")
+
+    if action == "open_notepad":
+        if os.name != "nt":
+            raise RuntimeError("A ação abrir Bloco de Notas só é suportada no Windows.")
+        subprocess.Popen(["notepad.exe"], close_fds=True)
+        return "Bloco de Notas aberto com sucesso.", ""
+
+    raise ValueError(f"Ação não permitida pelo Executor: {action!r}")
+
+
+def process_pending_tasks(client: ACCClient) -> None:
+    response = client.claim_next_task(AGENT_ID)
+    task = response.get("task")
+    if not task:
+        return
+
+    task_id = task["id"]
+    logging.info("Tarefa recebida: %s — %s", task_id, task.get("title", ""))
+
+    try:
+        output, error = execute_task(task)
+        client.submit_task_result(
+            task_id=task_id,
+            agent_id=AGENT_ID,
+            status="completed",
+            output=output,
+        )
+        logging.info("Tarefa concluída: %s", task_id)
+    except Exception as exc:
+        message = str(exc)[:2000]
+        try:
+            client.submit_task_result(
+                task_id=task_id,
+                agent_id=AGENT_ID,
+                status="failed",
+                output="",
+                error=message,
+            )
+        except Exception:
+            logging.exception("Não foi possível registrar a falha da tarefa %s", task_id)
+        logging.exception("Falha ao executar tarefa %s", task_id)
 
 
 def main() -> int:
@@ -30,7 +75,6 @@ def main() -> int:
 
     try:
         client = ACCClient(base_url=BASE_URL)
-        # Fail fast if the Core is unavailable or the API key is invalid.
         result = client.heartbeat(AGENT_ID, AGENT_NAME)
         logging.info(
             "Conectado ao ACC Core: agente=%s recebido_em=%s",
@@ -50,16 +94,20 @@ def main() -> int:
         interval=HEARTBEAT_INTERVAL,
     )
     logging.info(
-        "Heartbeat ativo a cada %.0f segundos. Pressione Ctrl+C para encerrar.",
+        "Executor ativo. Heartbeat: %.0fs | consulta de tarefas: %.0fs. Ctrl+C encerra.",
         HEARTBEAT_INTERVAL,
+        POLL_INTERVAL,
     )
 
-    stop_event = threading.Event()
     try:
-        while not stop_event.wait(1):
-            pass
+        while True:
+            try:
+                process_pending_tasks(client)
+            except Exception:
+                logging.exception("Falha ao consultar a fila de tarefas")
+            time.sleep(POLL_INTERVAL)
     except KeyboardInterrupt:
-        logging.info("Encerrando conexão do Executor...")
+        logging.info("Encerrando Executor...")
     finally:
         client.stop_heartbeat(AGENT_ID)
 
