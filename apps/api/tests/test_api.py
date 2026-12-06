@@ -245,11 +245,18 @@ def test_executor_action_catalog_lists_only_enabled_actions():
         "open_browser",
         "get_system_info",
         "get_running_processes",
+        "get_resource_usage",
+        "capture_screen",
     ]
     assert all(action["requires_approval"] is True for action in actions)
     assert all(action["platforms"] == ["windows"] for action in actions)
     process_action = next(action for action in actions if action["id"] == "get_running_processes")
     assert process_action["risk"] == "medium"
+    resource_action = next(action for action in actions if action["id"] == "get_resource_usage")
+    assert resource_action["risk"] == "medium"
+    screen_action = next(action for action in actions if action["id"] == "capture_screen")
+    assert screen_action["risk"] == "high"
+    assert screen_action["requires_approval"] is True
 
 
 def test_executor_rejects_actions_not_in_catalog():
