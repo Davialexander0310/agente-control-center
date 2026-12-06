@@ -3207,7 +3207,7 @@ function renderAgentes() {
               <div class="kv-cell"><div class="kv-label">Presença estimada</div><div class="kv-val">${({online:"Online",inactive:"Inativo",offline:"Offline",unknown:"Sem contato"}[selected.presence] || "Desconhecida")}</div></div>
               <div class="kv-cell"><div class="kv-label">Último contato</div><div class="kv-val">${escapeHtml(formatAgentSeen(selected.last_seen))}</div></div>
             </div>
-            <div class="sim-notice"><span class="status-dot accent"></span><span>Presença estimada pelo último evento recebido: até 2 min = online; de 2 a 15 min = inativo; acima de 15 min = offline. Isso não substitui um heartbeat do processo.</span></div>
+            <div class="sim-notice"><span class="status-dot accent"></span><span>Presença estimada pelo último contato recebido (evento ou heartbeat): até 2 min = online; de 2 a 15 min = inativo; acima de 15 min = offline. Para monitoramento contínuo, o conector precisa enviar heartbeat. O SDK Python já oferece start_heartbeat().</span></div>
           ` : ''}
         </div>
       </div>
