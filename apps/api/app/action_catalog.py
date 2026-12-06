@@ -60,6 +60,26 @@ _ACTIONS: dict[str, dict[str, Any]] = {
         "requires_approval": True,
         "enabled": True,
     },
+    "get_resource_usage": {
+        "id": "get_resource_usage",
+        "title": "Consultar uso de CPU e memória",
+        "description": "Retorna carga média da CPU e uso total/livre de memória RAM.",
+        "category": "Sistema",
+        "platforms": ["windows"],
+        "risk": "medium",
+        "requires_approval": True,
+        "enabled": True,
+    },
+    "capture_screen": {
+        "id": "capture_screen",
+        "title": "Capturar tela principal",
+        "description": "Salva uma captura PNG local da tela principal; a imagem não é enviada ao ACC.",
+        "category": "Diagnóstico",
+        "platforms": ["windows"],
+        "risk": "high",
+        "requires_approval": True,
+        "enabled": True,
+    },
 }
 
 
