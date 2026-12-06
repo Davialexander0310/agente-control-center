@@ -1,558 +1,158 @@
-﻿<!DOCTYPE html>
-<html lang="pt-BR">
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#000000" />
-  <link rel="manifest" href="/manifest.json" />
-  <title>ACC • Jarvis LED Matrix</title>
-  <style>
-    :root { --led: #00e5ff; --glow: rgba(0, 229, 255, 0.35); }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      width: 100%; height: 100dvh; overflow: hidden;
-      background: #000000; color: #e5e7eb;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      user-select: none;
-    }
-    .screen {
-      display: flex; flex-direction: column; justify-content: space-between;
-      height: 100dvh; padding: 14px 18px 22px;
-    }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 10; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: #070709; border: 1px solid #1b1b22; border-radius: 999px;
-      padding: 6px 12px; font-size: 11px; color: #9ca3af; cursor: pointer;
-    }
-    .pill.active { border-color: var(--led); color: #fff; }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--led); box-shadow: 0 0 8px var(--led); }
-
-    .matrix-stage {
-      flex: 1; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 18px; cursor: pointer;
-    }
-    canvas#ledMatrix {
-      width: 100%; max-width: 680px; aspect-ratio: 2 / 1;
-      display: block; image-rendering: pixelated;
-    }
-    .caption { text-align: center; max-width: 340px; }
-    .cap-main { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: var(--led); text-transform: uppercase; }
-    .cap-sub { font-size: 11px; color: #52525b; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .alert-card {
-      display: none; flex-direction: column; gap: 10px;
-      background: #060608; border: 1px solid var(--led);
-      box-shadow: 0 0 24px var(--glow); border-radius: 18px; padding: 14px; z-index: 15;
-    }
-    .alert-card.visible { display: flex; }
-    .alert-head { display: flex; justify-content: space-between; font-size: 10px; color: var(--led); font-weight: 700; letter-spacing: 0.06em; }
-    .alert-title { font-size: 15px; font-weight: 700; color: #fff; font-family: system-ui, sans-serif; }
-    .alert-reason { font-size: 12px; color: #a1a1aa; background: #0f0f13; padding: 8px 10px; border-radius: 8px; border-left: 3px solid var(--led); font-family: system-ui, sans-serif; }
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .btn { border: none; border-radius: 12px; padding: 13px; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .btn-approve { background: #10b981; color: #022c22; }
-    .btn-reject { background: #ef4444; color: #fff; }
-    .btn-resolve { background: #ff2a4b; color: #fff; grid-column: span 2; }
-
-    .drawer {
-      position: fixed; inset: auto 0 0 0; height: 74dvh; background: #060608;
-      border-top: 1px solid #27272a; border-radius: 22px 22px 0 0; padding: 16px;
-      transform: translateY(105%); transition: transform 0.28s ease; z-index: 30;
-      display: flex; flex-direction: column; gap: 10px;
-    }
-    .drawer.open { transform: translateY(0); }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .stat { background: #0c0c10; border: 1px solid #1e1e26; border-radius: 10px; padding: 8px; text-align: center; }
-    .stat b { font-size: 16px; color: #fff; display: block; }
-    .stat span { font-size: 10px; color: #71717a; }
-    .policy-box {
-      background: #0b0b0f; border: 1px solid #1e1e26; border-radius: 12px;
-      padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 11px;
-    }
-    .policy-row { display: flex; gap: 8px; align-items: center; }
-    .policy-row input {
-      flex: 1; background: #050507; border: 1px solid #27272a; color: #fff;
-      border-radius: 8px; padding: 6px 8px; font-size: 11px; font-family: inherit;
-    }
-    .feed { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-    .item { background: #0b0b0f; border: 1px solid #191922; border-radius: 10px; padding: 8px 10px; font-size: 11px; }
-    .item.auto { border-left: 3px solid #00ff9d; }
-    .item.crit { border-left: 3px solid #ffaa00; }
-    .item.err { border-left: 3px solid #ff2a4b; }
-
-    #sessionGate { position:fixed; inset:0; z-index:100; display:none; place-items:center; padding:24px; background:rgba(0,0,0,.94); font-family:system-ui,sans-serif; }
-    #sessionGate.visible { display:grid; }
-    .session-panel { width:min(100%,380px); padding:24px; border:1px solid #34343b; background:#09090c; color:#f4f4f5; }
-    .session-panel h2 { font-size:18px; margin-bottom:8px; }
-    .session-panel p { color:#a1a1aa; font-size:13px; line-height:1.5; margin-bottom:16px; }
-    .session-panel input { width:100%; padding:12px; background:#050507; border:1px solid #3f3f46; color:#fff; margin-bottom:10px; }
-    .session-panel button { width:100%; padding:12px; border:0; background:#00e5ff; color:#001014; font-weight:700; cursor:pointer; }
-    #sessionError { min-height:18px; color:#fb7185; font-size:12px; margin-top:10px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#111315">
+<title>ACC — Agent Control Center</title>
+<style>
+:root{color-scheme:dark;--bg:#111315;--s1:#16191d;--s2:#1c2026;--hover:#232830;--line:#262b33;--line2:#343b46;--t1:#f2f4f0;--t2:#9aa3ae;--t3:#68717c;--accent:#ff4d00;--accent-soft:rgba(255,77,0,.12);--ok:#26c281;--warn:#e5a93b;--err:#f04e4e;--mono:"JetBrains Mono","Fira Code",Consolas,monospace;--sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+[data-theme=light]{color-scheme:light;--bg:#f4f5f3;--s1:#eaece8;--s2:#fff;--hover:#e2e5df;--line:#d2d6cf;--line2:#b6bcb3;--t1:#111315;--t2:#4a525b;--t3:#727b85}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--t1);font:13px/1.5 var(--sans)}button,input,textarea,select{font:inherit}button{cursor:pointer}
+#authGate{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px}
+.auth-panel{width:min(390px,100%);border:1px solid var(--line2);background:var(--s1);padding:26px}
+.brand{display:flex;align-items:center;gap:10px;font:700 13px var(--mono);letter-spacing:.1em}.brand svg{width:26px;height:26px}
+.auth-panel h1{font-size:19px;margin:24px 0 6px}.muted{color:var(--t2)}.subtle{color:var(--t3)}.auth-panel p{margin:0 0 20px;color:var(--t2);font-size:12px}
+.field{width:100%;padding:10px 11px;background:var(--bg);border:1px solid var(--line2);color:var(--t1);outline:none}.field:focus{border-color:var(--accent)}
+.auth-panel .field{margin:0 0 10px}.auth-error{min-height:20px;color:var(--err);font-size:12px;margin-top:10px}
+.btn{border:1px solid var(--line2);background:var(--s2);color:var(--t1);padding:7px 11px;font-size:12px}.btn:hover{background:var(--hover)}.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}.btn-primary:hover{filter:brightness(1.08)}.btn-danger{border-color:var(--err);color:var(--err);background:transparent}.btn-ok{border-color:var(--ok);color:var(--ok);background:transparent}.btn:disabled{opacity:.45;cursor:not-allowed}
+#app{display:none;min-height:100vh}.layout{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh}
+.sidebar{background:var(--s1);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:100vh}
+.brand-block{height:58px;padding:0 16px;display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.brand small{display:block;font:9px var(--mono);color:var(--t3);letter-spacing:.08em;margin-top:2px}
+.nav{padding:12px 8px;display:flex;flex-direction:column;gap:2px;flex:1}.nav-label{font:9px var(--mono);letter-spacing:.1em;color:var(--t3);padding:12px 9px 5px;text-transform:uppercase}
+.nav button{border:1px solid transparent;background:transparent;color:var(--t2);text-align:left;padding:8px 9px;display:flex;align-items:center;gap:10px;font-size:12px}
+.nav button:hover{background:var(--hover);color:var(--t1)}.nav button.active{background:var(--s2);border-color:var(--line2);color:var(--t1);box-shadow:inset 2px 0 var(--accent)}
+.nav-icon{width:16px;text-align:center;font:11px var(--mono);color:var(--t3)}.nav button.active .nav-icon{color:var(--accent)}
+.nav-count{margin-left:auto;font:10px var(--mono);color:var(--t2)}
+.sidebar-foot{border-top:1px solid var(--line);padding:12px 14px;display:flex;justify-content:space-between;align-items:center;font:10px var(--mono);color:var(--t2)}
+.dot{width:7px;height:7px;background:var(--t3);display:inline-block;margin-right:7px}.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}
+.main{min-width:0;display:flex;flex-direction:column;min-height:100vh}.topbar{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid var(--line);background:var(--s1);gap:12px}
+.breadcrumb{font:11px var(--mono);letter-spacing:.06em;color:var(--t3)}.breadcrumb strong{color:var(--t1)}
+.top-actions{display:flex;align-items:center;gap:8px}.connection{font:10px var(--mono);color:var(--t2)}
+.content{padding:22px;display:flex;flex-direction:column;gap:18px;max-width:1500px;width:100%;margin:0 auto}
+.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.eyebrow{font:10px var(--mono);letter-spacing:.1em;color:var(--accent);text-transform:uppercase}.page-head h1{font-size:23px;letter-spacing:-.04em;margin:3px 0}.page-head p{margin:0;color:var(--t2);font-size:12px}
+.section-title{font:10px var(--mono);letter-spacing:.08em;color:var(--t3);text-transform:uppercase;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--s1)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);background:var(--s1)}
+.metric{padding:13px 15px;border-right:1px solid var(--line);min-width:0}.metric:last-child{border:0}.metric-label{font:10px var(--mono);color:var(--t3);text-transform:uppercase}.metric-value{font:700 23px var(--mono);margin-top:4px}.metric-note{font-size:11px;color:var(--t2);margin-top:2px}
+.split{display:grid;grid-template-columns:1.35fr 1fr;border:1px solid var(--line)}.split>section+section{border-left:1px solid var(--line)}
+.panel{border:1px solid var(--line);min-width:0}.panel-body{padding:13px}
+.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}th{text-align:left;padding:9px 12px;background:var(--s1);color:var(--t3);font:10px var(--mono);letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:var(--hover)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}.tag{display:inline-flex;padding:2px 6px;border:1px solid var(--line2);background:var(--s2);font:9px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--t2)}.tag.ok{color:var(--ok);border-color:var(--ok)}.tag.warn{color:var(--warn);border-color:var(--warn)}.tag.err{color:var(--err);border-color:var(--err)}.tag.accent{color:var(--accent);border-color:var(--accent)}
+.empty{padding:30px 16px;text-align:center;color:var(--t2);font-size:12px}.empty strong{display:block;color:var(--t1);font-size:13px;margin-bottom:4px}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--s1);border-bottom:1px solid var(--line);flex-wrap:wrap}.search{max-width:280px;width:100%}
+.approval{padding:14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:16px}.approval:last-child{border:0}.approval h3{font-size:13px;margin:0 0 5px}.approval p{font-size:11px;color:var(--t2);margin:0 0 7px}.approval-meta{font:10px var(--mono);color:var(--t3)}
+.notice{border:1px solid var(--line);background:var(--s1);padding:13px 14px;display:flex;gap:10px;align-items:flex-start}.notice-mark{font:700 12px var(--mono);color:var(--accent)}.notice strong{display:block;font-size:12px;margin-bottom:3px}.notice p{margin:0;color:var(--t2);font-size:11px}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line)}.detail-cell{padding:9px 11px;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}.detail-cell:nth-child(2n){border-right:0}.detail-cell span{display:block;font:9px var(--mono);color:var(--t3);text-transform:uppercase}.detail-cell strong{font:12px var(--mono);display:block;margin-top:4px;overflow-wrap:anywhere}
+.policy-form{display:grid;grid-template-columns:1fr 1fr;gap:14px}.form-group{display:flex;flex-direction:column;gap:6px}.form-group label{font:10px var(--mono);color:var(--t3);text-transform:uppercase}.form-group small{font-size:10px;color:var(--t3)}.form-group.full{grid-column:1/-1}.checkline{display:flex;align-items:center;gap:8px;color:var(--t2);font-size:12px}
+.placeholder{border:1px dashed var(--line2);padding:28px;max-width:720px}.placeholder h2{font-size:15px;margin:0 0 6px}.placeholder p{font-size:12px;color:var(--t2);margin:0 0 12px}.placeholder .tag{margin-bottom:12px}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--s2);border:1px solid var(--line2);border-left:3px solid var(--accent);padding:11px 14px;max-width:340px;z-index:120;font-size:12px;box-shadow:0 8px 24px #0003}.toast.error{border-left-color:var(--err)}.toast.success{border-left-color:var(--ok)}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{min-height:0;position:sticky;top:0;z-index:20;border-right:0;border-bottom:1px solid var(--line)}.brand-block{height:46px}.nav{padding:6px;display:flex;flex-direction:row;overflow:auto}.nav-label,.sidebar-foot{display:none}.nav button{white-space:nowrap}.main{min-height:calc(100vh - 100px)}.topbar{height:48px;padding:0 14px}.content{padding:14px}.split{grid-template-columns:1fr}.split>section+section{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:620px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(2){border-right:0}.metric:nth-child(-n+2){border-bottom:1px solid var(--line)}.page-head{flex-direction:column}.page-head h1{font-size:20px}.policy-form{grid-template-columns:1fr}.form-group.full{grid-column:auto}.approval{flex-direction:column}.top-actions .connection{display:none}.content{gap:12px}}
+</style>
 </head>
 <body>
-  <div id="sessionGate" class="visible">
-    <form class="session-panel" id="sessionForm">
-      <h2>Acesso ao Agent Control Center</h2>
-      <p>Informe a chave configurada no servidor. Ela será trocada por uma sessão temporária protegida e não ficará disponível ao JavaScript após o login.</p>
-      <input id="sessionKey" type="password" autocomplete="current-password" placeholder="Chave de acesso" required />
-      <button type="submit">ENTRAR</button>
-      <div id="sessionError" role="status"></div>
-    </form>
-  </div>
-  <div class="screen">
-    <div class="topbar">
-      <button class="pill" id="voiceBtn" onclick="toggleVoice(event)">
-        <span class="dot"></span>
-        <span id="voiceLabel">VOZ JARVIS: OFF</span>
-      </button>
-      <button class="pill" onclick="toggleDrawer()">
-        <span id="agentCount">0 AGENTES</span> • REGRAS & LOGS
-      </button>
+<div id="authGate">
+  <form class="auth-panel" id="authForm">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 8V2H8M16 2H22V8M22 16V22H16M8 22H2V16" stroke="currentColor" stroke-width="1.8"/><path d="M12 7L17 12L12 17L7 12Z" fill="#FF4D00"/></svg>
+      <div>ACC<small>CONTROL CENTER</small></div>
     </div>
-
-    <div class="matrix-stage" onclick="startListening()">
-      <canvas id="ledMatrix" width="960" height="480"></canvas>
-      <div class="caption">
-        <div class="cap-main" id="capMain">SISTEMA AUTÔNOMO ATIVO</div>
-        <div class="cap-sub" id="capSub">Toque na matriz LED para falar com Jarvis</div>
+    <h1>Acesso ao sistema</h1>
+    <p>Informe a chave configurada no servidor. Ela será trocada por uma sessão temporária protegida.</p>
+    <input class="field" id="apiKey" type="password" autocomplete="current-password" placeholder="Chave de acesso" required>
+    <button class="btn btn-primary" id="loginBtn" style="width:100%">ENTRAR</button>
+    <div class="auth-error" id="authError" role="status"></div>
+  </form>
+</div>
+<div id="app">
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand-block">
+        <div class="brand">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 8V2H8M16 2H22V8M22 16V22H16M8 22H2V16" stroke="currentColor" stroke-width="1.8"/><path d="M12 7L17 12L12 17L7 12Z" fill="#FF4D00"/></svg>
+          <div>ACC<small>CONTROL CENTER</small></div>
+        </div>
       </div>
-    </div>
-
-    <div class="alert-card" id="alertCard">
-      <div class="alert-head"><span id="alertBadge">AUTORIZAÇÃO</span><span id="alertAgent">AGENTE</span></div>
-      <div class="alert-title" id="alertTitle">—</div>
-      <div class="alert-reason" id="alertReason">—</div>
-      <div class="btn-row" id="alertActions"></div>
-    </div>
+      <nav class="nav" id="nav">
+        <div class="nav-label">Operação</div>
+        <button data-page="inicio" class="active"><span class="nav-icon">01</span>Início</button>
+        <button data-page="assistente"><span class="nav-icon">02</span>Assistente</button>
+        <button data-page="agentes"><span class="nav-icon">03</span>Agentes <span class="nav-count" id="navAgents">0</span></button>
+        <button data-page="tarefas"><span class="nav-icon">04</span>Tarefas</button>
+        <button data-page="executor"><span class="nav-icon">05</span>Executor PC</button>
+        <button data-page="automacoes"><span class="nav-icon">06</span>Automações</button>
+        <button data-page="phonebox"><span class="nav-icon">07</span>PhoneBox</button>
+        <div class="nav-label">Governança</div>
+        <button data-page="aprovacoes"><span class="nav-icon">08</span>Aprovações <span class="nav-count" id="navApprovals">0</span></button>
+        <button data-page="atividade"><span class="nav-icon">09</span>Atividade</button>
+        <div class="nav-label">Sistema</div>
+        <button data-page="configuracoes"><span class="nav-icon">10</span>Configurações</button>
+        <button data-page="sobre"><span class="nav-icon">11</span>Sobre</button>
+      </nav>
+      <div class="sidebar-foot"><span><i class="dot" id="sideDot"></i><span id="sideStatus">CONECTANDO</span></span><span class="mono">v0.7</span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="breadcrumb">ACC <span style="color:var(--line2)">/</span> <strong id="pageCrumb">INÍCIO</strong></div>
+        <div class="top-actions"><span class="connection" id="connectionLabel">API · VERIFICANDO</span><button class="btn" id="refreshBtn">Atualizar</button><button class="btn" id="themeBtn" title="Alternar tema">Tema</button><button class="btn" id="logoutBtn">Sair</button></div>
+      </header>
+      <section class="content" id="view" aria-live="polite"></section>
+    </main>
   </div>
-
-  <div class="drawer" id="drawer">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <strong style="font-size:13px">Governança Autônoma & Auditoria</strong>
-      <button class="pill" onclick="toggleDrawer()">Fechar</button>
-    </div>
-    <div class="stats">
-      <div class="stat"><b id="sAgents">0</b><span>Agentes</span></div>
-      <div class="stat"><b id="sAuto">0</b><span>Auto-Aprovadas</span></div>
-      <div class="stat"><b id="sCrit">0</b><span>Escaladas</span></div>
-    </div>
-    <div class="policy-box">
-      <div style="color:#a1a1aa">Limite Auto-Aprovação (R$) e Palavras Críticas:</div>
-      <div class="policy-row">
-        <input type="number" id="polLimit" step="10" placeholder="100" style="max-width:95px" />
-        <input type="text" id="polKeywords" placeholder="pix, deploy, deletar..." />
-        <button class="pill active" onclick="savePolicyUI()">Salvar</button>
-      </div>
-    </div>
-    <div class="feed" id="feedList"></div>
-  </div>
-
-  <script>
-    const COLS = 48, ROWS = 24;
-    const canvas = document.getElementById("ledMatrix");
-    const ctx = canvas.getContext("2d");
-
-    const PALETTES = {
-      idle:      { main: "#00e5ff", core: "#d8fbff", glow: "rgba(0,229,255,0.45)" },
-      auto:      { main: "#00ff9d", core: "#dcfff0", glow: "rgba(0,255,157,0.55)" },
-      approval:  { main: "#ffaa00", core: "#fff2cc", glow: "rgba(255,170,0,0.65)" },
-      error:     { main: "#ff2a4b", core: "#ffd6dc", glow: "rgba(255,42,75,0.65)" },
-      listening: { main: "#a855f7", core: "#f3e8ff", glow: "rgba(168,85,247,0.65)" }
-    };
-
-    let mode = "idle";
-    let speaking = false;
-    let gazeX = 0, gazeY = 0, targetX = 0, targetY = 0;
-    let blinkAmt = 0;
-    let eyeMood = "normal";
-    let state = { agents: [], approvals: [], events: [] };
-    let voiceEnabled = false;
-    let lastSpokenId = null;
-    let autoTimer = null;
-
-    let sessionReady = false;
-    const nativeFetch = window.fetch.bind(window);
-
-    function showAuthGate(message = "") {
-      sessionReady = false;
-      document.getElementById("sessionGate").classList.add("visible");
-      document.getElementById("sessionError").textContent = message;
-    }
-
-    async function apiFetch(url, options = {}) {
-      const response = await nativeFetch(url, { ...options, credentials: "same-origin" });
-      if (response.status === 401) showAuthGate("Sessão expirada. Entre novamente.");
-      return response;
-    }
-
-    document.getElementById("sessionForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const button = event.currentTarget.querySelector("button");
-      const key = document.getElementById("sessionKey").value;
-      button.disabled = true;
-      document.getElementById("sessionError").textContent = "Validando acesso...";
-      try {
-        const response = await nativeFetch("/api/v1/session", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ api_key: key })
-        });
-        if (!response.ok) throw new Error(response.status === 401 ? "Chave inválida." : "Não foi possível iniciar a sessão.");
-        document.getElementById("sessionKey").value = "";
-        document.getElementById("sessionGate").classList.remove("visible");
-        document.getElementById("sessionError").textContent = "";
-        sessionReady = true;
-        refreshAll();
-        connectWS();
-      } catch (error) {
-        document.getElementById("sessionError").textContent = error.message;
-      } finally {
-        button.disabled = false;
-      }
-    });
-
-    async function initializeSession() {
-      try {
-        const response = await nativeFetch("/api/v1/session", { credentials: "same-origin" });
-        if (response.ok) {
-          sessionReady = true;
-          document.getElementById("sessionGate").classList.remove("visible");
-          refreshAll();
-          connectWS();
-        } else {
-          showAuthGate();
-        }
-      } catch (_) {
-        showAuthGate("Não foi possível conectar à API.");
-      }
-    }
-
-    function setMode(newMode, mainTxt, subTxt) {
-      mode = newMode;
-      const pal = PALETTES[newMode] || PALETTES.idle;
-      document.documentElement.style.setProperty("--led", pal.main);
-      document.documentElement.style.setProperty("--glow", pal.glow);
-      if (mainTxt) document.getElementById("capMain").textContent = mainTxt;
-      if (subTxt !== undefined) document.getElementById("capSub").textContent = subTxt;
-    }
-
-    setInterval(() => {
-      if (mode !== "idle") { targetX = 0; targetY = 0; return; }
-      const r = Math.random();
-      if (r < 0.28) { targetX = -4; targetY = 0; eyeMood = "normal"; }
-      else if (r < 0.56) { targetX = 4; targetY = 0; eyeMood = "normal"; }
-      else if (r < 0.72) { targetX = 3; targetY = -2; eyeMood = "curious"; }
-      else if (r < 0.85) { targetX = -3; targetY = -2; eyeMood = "curious"; }
-      else { targetX = 0; targetY = 0; eyeMood = "normal"; }
-      setTimeout(() => { targetX = 0; targetY = 0; eyeMood = "normal"; }, 1350);
-    }, 2900);
-
-    function triggerBlink(doubleBlink = false) {
-      let step = 0;
-      const seq = [0.35, 0.85, 1, 0.6, 0];
-      const iv = setInterval(() => {
-        blinkAmt = seq[step++] ?? 0;
-        if (step >= seq.length) {
-          clearInterval(iv);
-          if (doubleBlink) setTimeout(() => triggerBlink(false), 140);
-        }
-      }, 38);
-    }
-    setInterval(() => triggerBlink(Math.random() < 0.25), 4100);
-
-    function computeLedBrightness(x, y, t) {
-      const gx = Math.round(gazeX);
-      const gy = Math.round(gazeY);
-      const centers = [14 + gx, 33 + gx];
-
-      if (mode === "listening") {
-        const wave = Math.sin(x * 0.45 - t * 9) * 4 + Math.cos(x * 0.25 + t * 6) * 2;
-        return Math.abs(y - (12 + wave)) <= 1.4 ? 2 : 0;
-      }
-
-      let level = 0;
-      centers.forEach((cx, idx) => {
-        const cy = 11 + gy;
-        const dx = x - cx;
-        const dy = y - cy;
-
-        if (mode === "error") {
-          if (Math.abs(dx) <= 4 && Math.abs(dy) <= 4 && Math.abs(Math.abs(dx) - Math.abs(dy)) <= 1) {
-            level = Math.max(level, Math.abs(dx) === Math.abs(dy) ? 2 : 1);
-          }
-          return;
-        }
-
-        if (mode === "auto" || eyeMood === "happy") {
-          const archY = cy - 2 + Math.floor((dx * dx) / 7);
-          if (Math.abs(dx) <= 5 && Math.abs(y - archY) <= 1) level = 2;
-          return;
-        }
-
-        let rx = mode === "approval" ? 6 : 5;
-        let ry = mode === "approval" ? 7 : 6;
-        if (eyeMood === "curious" && idx === 1) ry += 1;
-
-        const openRy = Math.max(0, Math.round(ry * (1 - blinkAmt)));
-        if (openRy === 0) {
-          if (Math.abs(dx) <= rx && dy === 0) level = 2;
-          return;
-        }
-
-        const inBox = Math.abs(dx) <= rx && Math.abs(dy) <= openRy;
-        const isCorner = Math.abs(dx) === rx && Math.abs(dy) === openRy;
-        if (inBox && !isCorner) {
-          const isInner = Math.abs(dx) <= rx - 2 && Math.abs(dy) <= openRy - 2;
-          level = Math.max(level, isInner ? 2 : 1);
-        }
-      });
-
-      if (speaking && y >= 20 && y <= 22 && x >= 18 && x <= 29) {
-        const barH = Math.abs(Math.sin(t * 18 + x * 0.9)) * 2.4;
-        if (22 - y <= barH) level = 2;
-      }
-      return level;
-    }
-
-    function renderMatrix(now) {
-      const t = now * 0.001;
-      gazeX += (targetX - gazeX) * 0.22;
-      gazeY += (targetY - gazeY) * 0.22;
-
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const cellW = canvas.width / COLS;
-      const cellH = canvas.height / ROWS;
-      const pad = 3.2;
-      const pal = PALETTES[mode] || PALETTES.idle;
-
-      for (let y = 0; y < ROWS; y++) {
-        for (let x = 0; x < COLS; x++) {
-          const lv = computeLedBrightness(x, y, t);
-          const px = x * cellW + pad;
-          const py = y * cellH + pad;
-          const pw = cellW - pad * 2;
-          const ph = cellH - pad * 2;
-
-          if (lv === 0) {
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = "#09090c";
-          } else if (lv === 1) {
-            ctx.shadowColor = pal.main;
-            ctx.shadowBlur = 12;
-            ctx.fillStyle = pal.main;
-          } else {
-            ctx.shadowColor = pal.main;
-            ctx.shadowBlur = 18;
-            ctx.fillStyle = pal.core;
-          }
-          ctx.beginPath();
-          ctx.roundRect(px, py, pw, ph, 3);
-          ctx.fill();
-        }
-      }
-      requestAnimationFrame(renderMatrix);
-    }
-    requestAnimationFrame(renderMatrix);
-
-    function speak(text) {
-      if (!voiceEnabled || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "pt-BR";
-      u.rate = 1.04;
-      u.onstart = () => { speaking = true; };
-      u.onend = () => { speaking = false; };
-      window.speechSynthesis.speak(u);
-    }
-
-    function toggleVoice(e) {
-      if (e) e.stopPropagation();
-      voiceEnabled = !voiceEnabled;
-      document.getElementById("voiceBtn").classList.toggle("active", voiceEnabled);
-      document.getElementById("voiceLabel").textContent = voiceEnabled ? "VOZ JARVIS: ON" : "VOZ JARVIS: OFF";
-      if (voiceEnabled) speak("Matriz ativa. Monitorando seu ecossistema de agentes.");
-      else if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); speaking = false; }
-    }
-
-    function startListening() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { document.getElementById("capSub").textContent = "Voz indisponível neste navegador."; return; }
-      if (!voiceEnabled) {
-        voiceEnabled = true;
-        document.getElementById("voiceBtn").classList.add("active");
-        document.getElementById("voiceLabel").textContent = "VOZ JARVIS: ON";
-      }
-      try {
-        const rec = new SR();
-        rec.lang = "pt-BR";
-        setMode("listening", "OUVINDO VOCÊ...", "Diga: aprovar, rejeitar, resolver ou status");
-        rec.onresult = (ev) => {
-          const cmd = ev.results[0][0].transcript.toLowerCase();
-          document.getElementById("capSub").textContent = 'Comando: "' + cmd + '"';
-          handleVoice(cmd);
-        };
-        rec.onerror = () => { renderUI(); document.getElementById("capSub").textContent = "Microfone exige HTTPS no celular."; };
-        rec.onend = () => { if (mode === "listening") renderUI(); };
-        rec.start();
-      } catch (_) { renderUI(); }
-    }
-
-    async function handleVoice(cmd) {
-      const pending = state.approvals[0];
-      const errAgent = state.agents.find(a => a.status === "error");
-      if (/(aprovar|autorizar|pode|sim|libera|confirma)/.test(cmd) && pending) {
-        await decideApproval(pending.id, "approved");
-        speak("Autorizado.");
-      } else if (/(rejeitar|negar|não|nao|bloquear|cancela)/.test(cmd) && pending) {
-        await decideApproval(pending.id, "rejected");
-        speak("Rejeitado.");
-      } else if (/(resolver|limpar|corrigido)/.test(cmd) && errAgent) {
-        await resolveAgent(errAgent.id);
-        speak("Incidente resolvido.");
-      } else if (/(status|resumo|relat)/.test(cmd)) {
-        const autoCount = state.events.filter(e => e.title.startsWith("[AUTO-APROVADO]")).length;
-        speak(`${state.agents.length} agentes ativos, ${autoCount} rotinas filtradas automaticamente e ${state.approvals.length} pendências.`);
-        renderUI();
-      } else {
-        speak("Comando não reconhecido.");
-        renderUI();
-      }
-    }
-
-    async function decideApproval(id, decision) {
-      await apiFetch(`/api/v1/approvals/${id}/decide`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision })
-      });
-      await refreshAll();
-    }
-
-    async function resolveAgent(agentId) {
-      await apiFetch(`/api/v1/agents/${agentId}/resolve`, { method: "POST" });
-      await refreshAll();
-    }
-
-    async function loadPolicyUI() {
-      const pol = await apiFetch("/api/v1/policies").then(r => r.json());
-      document.getElementById("polLimit").value = pol.max_auto_approve_brl ?? 100;
-      document.getElementById("polKeywords").value = (pol.critical_keywords || []).join(", ");
-    }
-
-    async function savePolicyUI() {
-      const limit = parseFloat(document.getElementById("polLimit").value || "100");
-      const kws = document.getElementById("polKeywords").value.split(",").map(s => s.trim()).filter(Boolean);
-      await apiFetch("/api/v1/policies", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ max_auto_approve_brl: limit, critical_keywords: kws })
-      });
-      speak("Políticas de risco atualizadas.");
-    }
-
-    function toggleDrawer() {
-      const d = document.getElementById("drawer");
-      d.classList.toggle("open");
-      if (d.classList.contains("open")) loadPolicyUI();
-    }
-
-    function renderUI(wsMsg) {
-      const pending = state.approvals[0];
-      const errAgent = state.agents.find(a => a.status === "error");
-      const card = document.getElementById("alertCard");
-      const actions = document.getElementById("alertActions");
-      const autoCount = state.events.filter(e => e.title.startsWith("[AUTO-APROVADO]")).length;
-
-      document.getElementById("agentCount").textContent = `${state.agents.length} AGENTES`;
-      document.getElementById("sAgents").textContent = state.agents.length;
-      document.getElementById("sAuto").textContent = autoCount;
-      document.getElementById("sCrit").textContent = state.approvals.length;
-
-      if (pending) {
-        card.classList.add("visible");
-        document.getElementById("alertBadge").textContent = "FILTRO ESCALOU • APROVAÇÃO";
-        document.getElementById("alertAgent").textContent = pending.agent_name;
-        document.getElementById("alertTitle").textContent = pending.title;
-        document.getElementById("alertReason").textContent =
-          (pending.payload && pending.payload._policy_reason) || pending.description || "Ação crítica.";
-        actions.replaceChildren();
-        const approveButton = document.createElement("button");
-        approveButton.className = "btn btn-approve";
-        approveButton.textContent = "APROVAR";
-        approveButton.addEventListener("click", () => decideApproval(pending.id, "approved"));
-        const rejectButton = document.createElement("button");
-        rejectButton.className = "btn btn-reject";
-        rejectButton.textContent = "REJEITAR";
-        rejectButton.addEventListener("click", () => decideApproval(pending.id, "rejected"));
-        actions.append(approveButton, rejectButton);
-        setMode("approval", "INTERVENÇÃO NECESSÁRIA", "Toque na matriz para responder por voz");
-        if (lastSpokenId !== pending.id) {
-          lastSpokenId = pending.id;
-          speak(`Atenção. ${pending.agent_name} pede autorização para ${pending.title}.`);
-        }
-      } else if (errAgent) {
-        const lastErr = state.events.find(e => e.agent_id === errAgent.id && e.event_type === "error.raised");
-        card.classList.add("visible");
-        document.getElementById("alertBadge").textContent = "PROBLEMA NO AGENTE";
-        document.getElementById("alertAgent").textContent = errAgent.name;
-        document.getElementById("alertTitle").textContent = lastErr ? lastErr.title : "Falha na execução";
-        document.getElementById("alertReason").textContent = "Agente interrompeu o fluxo e aguarda resolução.";
-        actions.replaceChildren();
-        const resolveButton = document.createElement("button");
-        resolveButton.className = "btn btn-resolve";
-        resolveButton.textContent = "MARCAR COMO RESOLVIDO";
-        resolveButton.addEventListener("click", () => resolveAgent(errAgent.id));
-        actions.append(resolveButton);
-        setMode("error", "FALHA DETECTADA", "Intervenção humana necessária");
-      } else {
-        card.classList.remove("visible");
-        if (wsMsg && wsMsg.event_type === "approval.auto_approved") {
-          clearTimeout(autoTimer);
-          setMode("auto", "FILTRO AUTO-APROVOU", `${wsMsg.agent_name}: ${wsMsg.title}`);
-          autoTimer = setTimeout(() => setMode("idle", "SISTEMA AUTÔNOMO ATIVO", `${autoCount} rotinas filtradas`), 2500);
-        } else {
-          setMode("idle", "SISTEMA AUTÔNOMO ATIVO", `${autoCount} rotinas filtradas sem interrupção`);
-        }
-      }
-
-      const feed = document.getElementById("feedList");
-      feed.replaceChildren();
-      state.events.slice(0, 25).forEach(ev => {
-        const isAuto = ev.title.startsWith("[AUTO-APROVADO]");
-        const cls = isAuto ? "auto" : (ev.event_type === "error.raised" ? "err" : (ev.event_type === "approval.required" ? "crit" : ""));
-        const item = document.createElement("div");
-        item.className = `item ${cls}`;
-        const agent = document.createElement("strong");
-        agent.textContent = ev.agent_name;
-        const title = document.createElement("span");
-        title.textContent = ` • ${ev.title}`;
-        item.append(agent, title);
-        feed.append(item);
-      });
-    }
-
-    async function refreshAll(wsMsg) {
-      const [agents, approvals, events] = await Promise.all([
-        apiFetch("/api/v1/agents").then(r => r.json()),
-        apiFetch("/api/v1/approvals?status=pending").then(r => r.json()),
-        apiFetch("/api/v1/events?limit=40").then(r => r.json())
-      ]);
-      state = { agents, approvals, events };
-      renderUI(wsMsg);
-    }
-
-    function connectWS() {
-      const proto = location.protocol === "https:" ? "wss:" : "ws:";
-      const ws = new WebSocket(`${proto}//${location.host}/ws`);
-      ws.onmessage = (ev) => { try { refreshAll(JSON.parse(ev.data)); } catch (_) { refreshAll(); } };
-      ws.onclose = (event) => { if (event.code === 1008) { showAuthGate("Sessão expirada. Entre novamente."); return; } if (sessionReady) setTimeout(connectWS, 2000); };
-    }
-
-    if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
-    initializeSession();
-  </script>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const state={page:'inicio',agents:[],events:[],approvals:[],policies:null,health:null,loading:false,ws:null,wsRetry:null,selectedAgent:null,activityFilter:'all'};
+const pages={inicio:['INÍCIO','Visão geral da operação'],assistente:['ASSISTENTE','Ponto de interação e coordenação'],agentes:['AGENTES','Instâncias que já se comunicaram com o ACC'],tarefas:['TAREFAS','Eventos de execução registrados pelos agentes'],executor:['EXECUTOR PC','Execução local supervisionada'],automacoes:['AUTOMAÇÕES','Rotinas e gatilhos do sistema'],phonebox:['PHONEBOX','Extensão física e interface móvel'],aprovacoes:['APROVAÇÕES','Decisões que exigem supervisão humana'],atividade:['ATIVIDADE','Linha do tempo de eventos registrados'],configuracoes:['CONFIGURAÇÕES','Políticas de governança do ACC'],sobre:['SOBRE','Arquitetura e estado atual do projeto']};
+const esc=value=>String(value==null?'—':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const date=value=>{if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?esc(value):d.toLocaleString('pt-BR')};
+const tag=(value,kind='')=>'<span class="tag '+kind+'">'+esc(value)+'</span>';
+const empty=(title,detail)=>'<div class="empty"><strong>'+esc(title)+'</strong>'+esc(detail)+'</div>';
+function toast(message,type){const el=$('toast');el.textContent=message;el.className='toast '+(type||'');el.hidden=false;window.clearTimeout(toast.timer);toast.timer=window.setTimeout(()=>el.hidden=true,3600)}
+async function api(path,options){const response=await fetch(path,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},options||{}));if(response.status===401){showAuth('Sessão expirada. Entre novamente.');throw new Error('Sessão expirada.')}if(!response.ok){let message='Falha na API ('+response.status+')';try{const body=await response.json();if(body.detail)message=body.detail}catch(_){}throw new Error(message)}if(response.status===204)return null;return response.json()}
+function showAuth(message){$('app').style.display='none';$('authGate').style.display='grid';$('authError').textContent=message||'';disconnectWS()}
+async function login(key){const response=await fetch('/api/v1/session',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:key})});if(!response.ok)throw new Error(response.status===401?'Chave inválida.':'Não foi possível iniciar a sessão.');$('apiKey').value='';$('authGate').style.display='none';$('app').style.display='block';await initialize()}
+async function initialize(){await refreshAll();connectWS();render()}
+async function refreshAll(){if(state.loading)return;state.loading=true;try{const results=await Promise.allSettled([api('/api/v1/agents'),api('/api/v1/events?limit=100'),api('/api/v1/approvals?status=all'),api('/api/v1/policies'),fetch('/health').then(r=>r.ok?r.json():null)]);if(results[0].status==='fulfilled')state.agents=results[0].value;if(results[1].status==='fulfilled')state.events=results[1].value;if(results[2].status==='fulfilled')state.approvals=results[2].value;if(results[3].status==='fulfilled')state.policies=results[3].value;if(results[4].status==='fulfilled')state.health=results[4].value;setConnection(true)}catch(error){setConnection(false);toast(error.message,'error')}finally{state.loading=false;updateNavCounts();if($('app').style.display==='block')render()}}
+function setConnection(ok){$('connectionLabel').textContent=ok?'API · CONECTADA':'API · INDISPONÍVEL';$('sideStatus').textContent=ok?'CORE CONECTADO':'SEM CONEXÃO';$('sideDot').className='dot '+(ok?'ok':'err')}
+function connectWS(){disconnectWS();const scheme=location.protocol==='https:'?'wss:':'ws:';const ws=new WebSocket(scheme+'//'+location.host+'/ws');state.ws=ws;ws.onopen=()=>setConnection(true);ws.onmessage=()=>refreshAll();ws.onclose=event=>{if(event.code===1008){showAuth('Sessão WebSocket inválida. Entre novamente.');return}setConnection(false);state.wsRetry=window.setTimeout(connectWS,3000)};ws.onerror=()=>setConnection(false)}
+function disconnectWS(){if(state.ws){state.ws.onclose=null;state.ws.close();state.ws=null}if(state.wsRetry)window.clearTimeout(state.wsRetry)}
+function updateNavCounts(){$('navAgents').textContent=state.agents.length;$('navApprovals').textContent=state.approvals.filter(a=>a.status==='pending').length}
+function navigate(page){if(!pages[page])return;state.page=page;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('pageCrumb').textContent=pages[page][0];render()}
+function pageHead(eyebrow,title,description,action){return '<div class="page-head"><div><div class="eyebrow">'+esc(eyebrow)+'</div><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p></div>'+(action||'')+'</div>'}
+function metric(label,value,note){return '<div class="metric"><div class="metric-label">'+esc(label)+'</div><div class="metric-value">'+esc(value)+'</div><div class="metric-note">'+esc(note)+'</div></div>'}
+function section(title,body){return '<section class="panel"><div class="section-title">'+esc(title)+'</div>'+body+'</section>'}
+function eventsRows(events){if(!events.length)return '<tr><td colspan="4">'+empty('Nenhum evento registrado','Os eventos aparecerão quando um agente enviar dados à API.')+'</td></tr>';return events.map(e=>'<tr><td class="mono">'+date(e.timestamp)+'</td><td>'+esc(e.agent_name)+'</td><td>'+esc(e.title)+'</td><td>'+tag(e.severity,e.severity==='critical'||e.severity==='high'?'err':e.severity==='warning'?'warn':'')+'</td></tr>').join('')}
+function agentsRows(agents){if(!agents.length)return '<tr><td colspan="4">'+empty('Nenhum agente conectado','O ACC ainda não recebeu eventos de agentes.')+'</td></tr>';return agents.map(a=>'<tr><td><strong>'+esc(a.name)+'</strong><div class="subtle mono">'+esc(a.id)+'</div></td><td>'+tag(a.status,a.status==='online'?'ok':a.status==='error'?'err':a.status==='blocked'?'warn':'')+'</td><td class="mono">'+date(a.last_seen)+'</td><td><button class="btn" data-agent="'+esc(a.id)+'">Detalhes</button> '+(a.status==='error'?'<button class="btn btn-ok" data-resolve="'+esc(a.id)+'">Resolver</button>':'')+'</td></tr>').join('')}
+function renderHome(){const pending=state.approvals.filter(a=>a.status==='pending');const online=state.agents.filter(a=>a.status==='online').length;return pageHead('CENTRAL DE OPERAÇÃO','Visão geral','Estado real do ACC. Métricas não fornecidas pelo backend aparecem como indisponíveis.')+'<div class="metrics">'+metric('Agentes registrados',state.agents.length,'Identificados por eventos reais')+metric('Agentes online',online,'Status reportado à API')+metric('Aprovações pendentes',pending.length,'Aguardando decisão humana')+metric('CPU / RAM','N/D','Telemetria do host ainda não integrada')+'</div><div class="split">'+section('AGENTES RECENTES','<div class="table-wrap"><table><thead><tr><th>Agente</th><th>Status</th><th>Último contato</th><th></th></tr></thead><tbody>'+agentsRows(state.agents.slice(0,6))+'</tbody></table></div>')+section('EVENTOS RECENTES','<div class="table-wrap"><table><thead><tr><th>Horário</th><th>Agente</th><th>Evento</th><th>Nível</th></tr></thead><tbody>'+eventsRows(state.events.slice(0,6))+'</tbody></table></div>')+'</div>'+section('SAÚDE DO CORE','<div class="panel-body detail-grid"><div class="detail-cell"><span>Serviço</span><strong>'+esc(state.health?.service||'—')+'</strong></div><div class="detail-cell"><span>Versão API</span><strong>'+esc(state.health?.version||'—')+'</strong></div><div class="detail-cell"><span>WebSocket</span><strong>'+esc(state.health?.ws_clients??'—')+' clientes</strong></div><div class="detail-cell"><span>Atualização</span><strong>'+date(state.health?.timestamp)+'</strong></div></div>')}
+function renderAgents(){const selected=state.agents.find(a=>a.id===state.selectedAgent);return pageHead('OPERAÇÃO','Agentes','Agentes registrados por comunicação com o backend.')+section('INSTÂNCIAS REGISTRADAS','<div class="table-wrap"><table><thead><tr><th>Agente</th><th>Status</th><th>Último contato</th><th>Ações</th></tr></thead><tbody>'+agentsRows(state.agents)+'</tbody></table></div>')+(selected?section('DETALHE DO AGENTE','<div class="panel-body detail-grid"><div class="detail-cell"><span>Identificador</span><strong>'+esc(selected.id)+'</strong></div><div class="detail-cell"><span>Nome</span><strong>'+esc(selected.name)+'</strong></div><div class="detail-cell"><span>Status</span><strong>'+esc(selected.status)+'</strong></div><div class="detail-cell"><span>Último contato</span><strong>'+date(selected.last_seen)+'</strong></div></div>'):'')}
+function renderApprovals(){const pending=state.approvals.filter(a=>a.status==='pending');const history=state.approvals.filter(a=>a.status!=='pending');const cards=list=>list.length?list.map(a=>'<article class="approval"><div><h3>'+esc(a.title)+'</h3><p>'+esc(a.description||'Sem descrição adicional.')+'</p><div class="approval-meta">'+esc(a.id)+' · '+esc(a.agent_name)+' · '+date(a.created_at)+'</div></div><div class="row-actions">'+(a.status==='pending'?'<button class="btn btn-ok" data-decision="approved" data-approval="'+esc(a.id)+'">Aprovar</button><button class="btn btn-danger" data-decision="rejected" data-approval="'+esc(a.id)+'">Rejeitar</button>':tag(a.status,a.status==='approved'||a.status==='auto_approved'?'ok':'err'))+'</div></article>').join(''):empty('Tudo em ordem','Não há solicitações nesta lista.');return pageHead('GOVERNANÇA','Aprovações','As decisões são registradas pelo backend e não podem ser simuladas no navegador.')+section('PENDENTES · '+pending.length,cards(pending))+section('HISTÓRICO · '+history.length,cards(history.slice(0,30)))}
+function renderActivity(){const events=state.activityFilter==='all'?state.events:state.events.filter(e=>e.event_type===state.activityFilter);return pageHead('AUDITORIA','Atividade','Linha do tempo dos eventos persistidos no banco do ACC.')+'<div class="toolbar"><select class="field" id="activityFilter" style="max-width:220px"><option value="all">Todos os eventos</option><option value="task.started">Tarefa iniciada</option><option value="task.completed">Tarefa concluída</option><option value="approval.required">Aprovação solicitada</option><option value="error.raised">Erro reportado</option><option value="agent.heartbeat">Heartbeat</option></select><span class="mono subtle">'+events.length+' registros carregados</span></div>'+section('EVENTOS','<div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Agente</th><th>Descrição</th><th>Nível</th></tr></thead><tbody>'+(events.length?events.map(e=>'<tr><td class="mono">'+date(e.timestamp)+'</td><td class="mono">'+esc(e.event_type)+'</td><td>'+esc(e.agent_name)+'</td><td>'+esc(e.title)+'</td><td>'+tag(e.severity,e.severity==='critical'||e.severity==='high'?'err':e.severity==='warning'?'warn':'')+'</td></tr>').join(''):'<tr><td colspan="5">'+empty('Sem atividade','Ainda não há eventos no histórico.')+'</td></tr>')+'</tbody></table></div>')}
+function renderTasks(){const tasks=state.events.filter(e=>e.event_type==='task.started'||e.event_type==='task.completed');return pageHead('EXECUÇÃO','Tarefas','Visão derivada dos eventos reais. O backend ainda não possui entidade própria de tarefas.')+section('HISTÓRICO DE EXECUÇÃO','<div class="table-wrap"><table><thead><tr><th>Data</th><th>Agente</th><th>Evento</th><th>Resultado</th></tr></thead><tbody>'+(tasks.length?tasks.map(e=>'<tr><td class="mono">'+date(e.timestamp)+'</td><td>'+esc(e.agent_name)+'</td><td>'+esc(e.title)+'</td><td>'+tag(e.event_type==='task.completed'?'Concluída':'Iniciada',e.event_type==='task.completed'?'ok':'accent')+'</td></tr>').join(''):'<tr><td colspan="4">'+empty('Nenhuma tarefa registrada','Quando agentes enviarem task.started ou task.completed, os registros aparecerão aqui.')+'</td></tr>')+'</tbody></table></div>')}
+function placeholder(title,detail){return pageHead('CAPACIDADE DO SISTEMA',title,detail)+'<div class="placeholder">'+tag('AINDA NÃO IMPLEMENTADO','warn')+'<h2>Esta capacidade ainda não possui integração funcional.</h2><p>O protótipo visual já previa esta área, mas o backend atual não oferece uma API segura para executá-la. Ela ficará visível sem controles falsos até implementarmos e testarmos o serviço correspondente.</p></div>'}
+function renderAssistant(){return pageHead('INTERAÇÃO','Assistente','Ponto de entrada para comandos e coordenação do ACC.')+'<div class="placeholder">'+tag('CONECTOR PENDENTE','warn')+'<h2>O canal de conversa ainda não está conectado a um provedor de IA.</h2><p>O painel atual não envia prompts para agentes nem executa comandos por conta própria. A integração será feita por conectores reais, com permissões e aprovações explícitas.</p></div>'}
+function renderSettings(){const p=state.policies||{};return pageHead('SISTEMA','Configurações','Políticas de governança persistidas pelo backend.')+section('POLÍTICA DE AÇÕES','<form id="policyForm" class="panel-body policy-form"><div class="form-group"><label for="maxAmount">Limite de autoaprovação (R$)</label><input class="field" id="maxAmount" type="number" min="0" step="0.01" value="'+esc(p.max_auto_approve_brl??100)+'"><small>Ações acima deste valor exigem revisão.</small></div><div class="form-group"><label>Modo restrito</label><label class="checkline"><input id="requireHuman" type="checkbox" '+(p.require_human_on_unknown?'checked':'')+'> Exigir aprovação para ações desconhecidas</label></div><div class="form-group full"><label for="trustedAgents">Agentes confiáveis (um ID por linha)</label><textarea class="field" id="trustedAgents" rows="3">'+esc((p.trusted_agents||[]).join('\n'))+'</textarea></div><div class="form-group full"><label for="criticalKeywords">Palavras críticas (uma por linha)</label><textarea class="field" id="criticalKeywords" rows="5">'+esc((p.critical_keywords||[]).join('\n'))+'</textarea></div><div class="form-group full"><div class="row-actions"><button class="btn btn-primary" type="submit">Salvar política</button><span class="subtle" id="policyStatus"></span></div></div></form>')+section('SESSÃO','<div class="panel-body"><p class="muted">A sessão do navegador usa cookie HttpOnly com validade temporária. A chave original não fica armazenada no JavaScript.</p><button class="btn" id="settingsLogout">Encerrar sessão</button></div>')}
+function renderAbout(){return pageHead('SISTEMA','Sobre o ACC','Central local para supervisão e coordenação de agentes.')+section('ARQUITETURA ATUAL','<div class="panel-body"><div class="detail-grid"><div class="detail-cell"><span>Frontend</span><strong>HTML · CSS · JavaScript</strong></div><div class="detail-cell"><span>API</span><strong>FastAPI</strong></div><div class="detail-cell"><span>Persistência</span><strong>SQLite · SQLAlchemy</strong></div><div class="detail-cell"><span>Eventos em tempo real</span><strong>WebSocket</strong></div></div><p class="muted">O ACC está em desenvolvimento. Esta interface apresenta somente dados recebidos do backend; telemetria do computador, execução local, automações e pareamento PhoneBox ainda precisam de serviços próprios.</p></div>')}
+function render(){const view=$('view');if(!view)return;const pagesRender={inicio:renderHome,assistente:renderAssistant,agentes:renderAgents,tarefas:renderTasks,executor:()=>placeholder('Executor PC','Execução local com allowlist, validação, aprovação e auditoria.'),automacoes:()=>placeholder('Automações','Gatilhos e rotinas ainda não possuem serviço de execução.'),phonebox:()=>placeholder('PhoneBox','Pareamento e canal móvel ainda não foram implementados.'),aprovacoes:renderApprovals,atividade:renderActivity,configuracoes:renderSettings,sobre:renderAbout};view.innerHTML=(pagesRender[state.page]||renderHome)();if(state.page==='atividade')$('activityFilter').value=state.activityFilter}
+async function decide(id,decision){if(!window.confirm((decision==='approved'?'Aprovar':'Rejeitar')+' esta solicitação?'))return;try{await api('/api/v1/approvals/'+encodeURIComponent(id)+'/decide',{method:'POST',body:JSON.stringify({decision})});toast('Decisão registrada.','success');await refreshAll()}catch(error){toast(error.message,'error')}}
+async function resolveAgent(id){if(!window.confirm('Registrar a resolução do incidente deste agente?'))return;try{await api('/api/v1/agents/'+encodeURIComponent(id)+'/resolve',{method:'POST'});toast('Incidente marcado como resolvido.','success');await refreshAll()}catch(error){toast(error.message,'error')}}
+async function savePolicy(event){event.preventDefault();const value={max_auto_approve_brl:Number($('maxAmount').value),require_human_on_unknown:$('requireHuman').checked,trusted_agents:$('trustedAgents').value.split('\n').map(x=>x.trim()).filter(Boolean),critical_keywords:$('criticalKeywords').value.split('\n').map(x=>x.trim()).filter(Boolean)};try{state.policies=await api('/api/v1/policies',{method:'PUT',body:JSON.stringify(value)});toast('Política salva no servidor.','success');render()}catch(error){$('policyStatus').textContent=error.message;toast(error.message,'error')}}
+async function logout(){try{await fetch('/api/v1/session',{method:'DELETE',credentials:'same-origin'})}finally{showAuth('Sessão encerrada.')}}
+$('authForm').addEventListener('submit',async event=>{event.preventDefault();$('loginBtn').disabled=true;$('authError').textContent='Validando...';try{await login($('apiKey').value)}catch(error){$('authError').textContent=error.message}finally{$('loginBtn').disabled=false}});
+$('nav').addEventListener('click',event=>{const button=event.target.closest('[data-page]');if(button)navigate(button.dataset.page)});
+$('view').addEventListener('click',event=>{const decision=event.target.closest('[data-decision]');if(decision){decide(decision.dataset.approval,decision.dataset.decision);return}const resolve=event.target.closest('[data-resolve]');if(resolve){resolveAgent(resolve.dataset.resolve);return}const agent=event.target.closest('[data-agent]');if(agent){state.selectedAgent=agent.dataset.agent;navigate('agentes');return}if(event.target.id==='settingsLogout')logout()});
+$('view').addEventListener('change',event=>{if(event.target.id==='activityFilter'){state.activityFilter=event.target.value;render()}});
+$('view').addEventListener('submit',event=>{if(event.target.id==='policyForm')savePolicy(event)});
+$('refreshBtn').addEventListener('click',refreshAll);
+$('logoutBtn').addEventListener('click',logout);
+$('themeBtn').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;localStorage.setItem('acc-theme',next)});
+const savedTheme=localStorage.getItem('acc-theme');if(savedTheme==='light'||savedTheme==='dark')document.documentElement.dataset.theme=savedTheme;
+(async()=>{try{const response=await fetch('/api/v1/session',{credentials:'same-origin'});if(response.ok){$('authGate').style.display='none';$('app').style.display='block';await initialize()}else showAuth('')}catch(_){showAuth('Não foi possível conectar à API.')}})();
+})();
+</script>
 </body>
 </html>
