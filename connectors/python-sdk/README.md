@@ -47,10 +47,11 @@ O intervalo padrão é de 30 segundos e o mínimo aceito pelo SDK é de 5 segund
 
 ## Regras de presença no ACC
 
-- Até 2 minutos desde o último contato: `online`
-- Mais de 2 e até 15 minutos: `inactive`
-- Mais de 15 minutos: `offline`
+- Até 90 segundos desde o último heartbeat: `online`
+- Mais de 90 até 180 segundos: `inactive`
+- Mais de 180 segundos: `offline`
+- Sem heartbeat recebido: `unknown` (sem sinal)
 
-Esses estados são estimativas baseadas no último contato recebido. Eles indicam conectividade com o ACC Core, não garantem que o agente esteja executando uma tarefa ou saudável internamente.
+Esses estados são estimativas baseadas exclusivamente no último heartbeat. Eventos de tarefa atualizam `last_seen` e não alteram a presença. O heartbeat indica conectividade com o ACC Core, mas não garante que o agente esteja executando uma tarefa ou saudável internamente.
 
-O endpoint `POST /api/v1/agents/heartbeat` exige a mesma autenticação por API key dos demais endpoints privados.
+O endpoint `POST /api/v1/agents/heartbeat` exige a mesma autenticação por API key dos demais endpoints privados. O ACC mantém `last_heartbeat` separado de `last_seen`; bancos SQLite existentes recebem a nova coluna automaticamente na inicialização.
