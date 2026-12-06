@@ -26,3 +26,7 @@ class EventCreate(BaseModel):
 
 class ApprovalDecision(BaseModel):
     decision: Literal["approved", "rejected"]
+
+
+class SessionLogin(BaseModel):
+    api_key: str = Field(..., min_length=16, max_length=256)
