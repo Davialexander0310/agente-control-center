@@ -39,6 +39,7 @@ body.mode-mobile {
   z-index: 60;
 }
 body.mode-desktop .sim-bar {
+  display: none;
   max-width: none;
   border-radius: 0;
   border-left: none;
@@ -69,7 +70,7 @@ body.mode-desktop .sim-bar {
 }
 body.mode-desktop .device-stage {
   display: block;
-  height: calc(100vh - 41px);
+  height: 100vh;
 }
 
 .device-chassis {
@@ -1715,7 +1716,7 @@ body.mode-mobile .mobile-menu-btn {
 }
 </style>
 </head>
-<body class="mode-mobile">
+<body class="mode-desktop">
 
 <!-- BARRA EXTERNA DO SIMULADOR (CONTROLES DE TESTE + ALTERNÂNCIA MOBILE/DESKTOP) -->
 <div class="sim-bar" id="simBar">
@@ -2374,7 +2375,7 @@ const ROUTE_ORDER = [
   { id: 'sobre', label: 'Sobre' }
 ];
 
-let VIEWPORT_MODE = 'mobile'; // 'mobile' | 'desktop'
+let VIEWPORT_MODE = 'desktop'; // 'mobile' | 'desktop'
 let hudHideTimer = null;
 
 function toggleViewportMode() {
