@@ -24,7 +24,8 @@ O catálogo atualmente oferece sete ações, todas com aprovação humana obriga
 - `open_calculator`: abre a Calculadora.
 - `open_browser`: abre o navegador padrão em `https://example.com`, um endereço fixo de teste; não recebe URLs externas.
 - `get_system_info`: consulta sistema operacional, versão, arquitetura e versão do Python.
-- `get_running_processes`: lista até 20 nomes de processos e PIDs, sem caminhos ou linhas de comando. Esta ação é classificada como risco médio.\n- `get_resource_usage`: consulta carga média da CPU e memória RAM total, livre e usada; classificada como risco médio.\n- `capture_screen`: salva uma captura PNG da tela principal em `%LOCALAPPDATA%\\ACC\\captures`. A imagem permanece no computador e não é enviada ao ACC Core. Por revelar conteúdo visual potencialmente privado, é classificada como risco alto e sempre exige aprovação.
+- `get_running_processes`: lista até 20 nomes de processos e PIDs, sem caminhos ou linhas de comando. Esta ação é classificada como risco médio.
+- `get_resource_usage`: consulta carga média da CPU e memória RAM total, livre e usada; classificada como risco médio.\n- `capture_screen`: salva uma captura PNG da tela principal em `%LOCALAPPDATA%\ACC\captures`. A imagem permanece no computador e não é enviada ao ACC Core. Por revelar conteúdo visual potencialmente privado, é classificada como risco alto e sempre exige aprovação.
 
 O fluxo é:
 
