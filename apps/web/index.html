@@ -478,10 +478,16 @@
         document.getElementById("alertTitle").textContent = pending.title;
         document.getElementById("alertReason").textContent =
           (pending.payload && pending.payload._policy_reason) || pending.description || "Ação crítica.";
-        actions.innerHTML = `
-          <button class="btn btn-approve" onclick="decideApproval('${pending.id}', 'approved')">APROVAR</button>
-          <button class="btn btn-reject" onclick="decideApproval('${pending.id}', 'rejected')">REJEITAR</button>
-        `;
+        actions.replaceChildren();
+        const approveButton = document.createElement("button");
+        approveButton.className = "btn btn-approve";
+        approveButton.textContent = "APROVAR";
+        approveButton.addEventListener("click", () => decideApproval(pending.id, "approved"));
+        const rejectButton = document.createElement("button");
+        rejectButton.className = "btn btn-reject";
+        rejectButton.textContent = "REJEITAR";
+        rejectButton.addEventListener("click", () => decideApproval(pending.id, "rejected"));
+        actions.append(approveButton, rejectButton);
         setMode("approval", "INTERVENÇÃO NECESSÁRIA", "Toque na matriz para responder por voz");
         if (lastSpokenId !== pending.id) {
           lastSpokenId = pending.id;
@@ -494,7 +500,12 @@
         document.getElementById("alertAgent").textContent = errAgent.name;
         document.getElementById("alertTitle").textContent = lastErr ? lastErr.title : "Falha na execução";
         document.getElementById("alertReason").textContent = "Agente interrompeu o fluxo e aguarda resolução.";
-        actions.innerHTML = `<button class="btn btn-resolve" onclick="resolveAgent('${errAgent.id}')">MARCAR COMO RESOLVIDO</button>`;
+        actions.replaceChildren();
+        const resolveButton = document.createElement("button");
+        resolveButton.className = "btn btn-resolve";
+        resolveButton.textContent = "MARCAR COMO RESOLVIDO";
+        resolveButton.addEventListener("click", () => resolveAgent(errAgent.id));
+        actions.append(resolveButton);
         setMode("error", "FALHA DETECTADA", "Intervenção humana necessária");
       } else {
         card.classList.remove("visible");
@@ -507,11 +518,20 @@
         }
       }
 
-      document.getElementById("feedList").innerHTML = state.events.slice(0, 25).map(ev => {
+      const feed = document.getElementById("feedList");
+      feed.replaceChildren();
+      state.events.slice(0, 25).forEach(ev => {
         const isAuto = ev.title.startsWith("[AUTO-APROVADO]");
         const cls = isAuto ? "auto" : (ev.event_type === "error.raised" ? "err" : (ev.event_type === "approval.required" ? "crit" : ""));
-        return `<div class="item ${cls}"><strong>${ev.agent_name}</strong> • ${ev.title}</div>`;
-      }).join("");
+        const item = document.createElement("div");
+        item.className = `item ${cls}`;
+        const agent = document.createElement("strong");
+        agent.textContent = ev.agent_name;
+        const title = document.createElement("span");
+        title.textContent = ` • ${ev.title}`;
+        item.append(agent, title);
+        feed.append(item);
+      });
     }
 
     async function refreshAll(wsMsg) {
