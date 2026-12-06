@@ -16,9 +16,17 @@ O catálogo central fica em `apps/api/app/action_catalog.py` e é compartilhado 
 
 A API expõe as ações habilitadas em `GET /api/v1/tasks/actions`. A tela **Tarefas** carrega esse catálogo e permite selecionar uma ação disponível. A API valida o identificador antes de criar a tarefa; o Executor valida novamente e só chama handlers fixos presentes em sua allowlist local.
 
-## Escopo atual
+## Ações habilitadas
 
-A única ação habilitada é **Abrir o Bloco de Notas do Windows**. O fluxo é:
+O catálogo atualmente oferece cinco ações, todas com aprovação humana obrigatória:
+
+- `open_notepad`: abre o Bloco de Notas.
+- `open_calculator`: abre a Calculadora.
+- `open_browser`: abre o navegador padrão em uma página em branco, sem receber URLs externas.
+- `get_system_info`: consulta sistema operacional, versão, arquitetura e versão do Python.
+- `get_running_processes`: lista até 20 nomes de processos e PIDs, sem caminhos ou linhas de comando. Esta ação é classificada como risco médio.
+
+O fluxo é:
 
 1. O operador seleciona uma das ações habilitadas no catálogo da tela **Tarefas**.
 2. A tarefa fica em `pending_approval`.
@@ -27,7 +35,7 @@ A única ação habilitada é **Abrir o Bloco de Notas do Windows**. O fluxo é:
 5. O Executor consulta a fila, valida a ação no catálogo, executa o handler permitido e envia o resultado.
 6. O ACC registra o resultado e o evento correspondente.
 
-Todas as ações deste primeiro catálogo exigem aprovação humana. O Executor **não** aceita comandos arbitrários, PowerShell, shell, scripts, caminhos ou argumentos enviados pela rede. A ação de abrir o Bloco de Notas usa `subprocess.Popen(["notepad.exe"])` sem shell.
+Todas as ações deste primeiro catálogo exigem aprovação humana. O Executor **não** aceita comandos arbitrários, PowerShell, shell, scripts, caminhos ou argumentos enviados pela rede. As ações de abertura usam executáveis fixos ou o navegador padrão; nenhuma recebe comandos, URLs, caminhos ou argumentos arbitrários pela rede. A consulta de processos usa `tasklist` e retorna somente nomes e PIDs.
 
 ## Pré-requisitos
 
