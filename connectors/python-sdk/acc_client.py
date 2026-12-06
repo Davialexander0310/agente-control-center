@@ -1,12 +1,15 @@
 ﻿import json
+import os
 import time
 import urllib.request
 from typing import Any
 
 class ACCClient:
-    def __init__(self, base_url: str = "http://localhost:8000", api_key: str = "acc-secret-key-2026"):
+    def __init__(self, base_url: str = "http://localhost:8000", api_key: str | None = None):
         self.base_url = base_url.rstrip("/")
-        self.api_key = api_key
+        self.api_key = (api_key or os.getenv("ACC_API_KEY", "")).strip()
+        if not self.api_key:
+            raise ValueError("Informe api_key ou configure ACC_API_KEY no ambiente.")
 
     def _request(self, method: str, path: str, body: dict | None = None) -> dict:
         url = f"{self.base_url}{path}"

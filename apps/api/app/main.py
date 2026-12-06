@@ -1,18 +1,19 @@
 ﻿import os
 import secrets
+import time
+from urllib.parse import urlsplit
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
-from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app import models
 from app.database import Base, engine, get_db
 from app.policy import evaluate_action_policy, load_policy, save_policy
-from app.schemas.events import ApprovalDecision, EventCreate
+from app.schemas.events import ApprovalDecision, EventCreate, SessionLogin
 from app.ws import manager
 
 Base.metadata.create_all(bind=engine)
@@ -29,24 +30,37 @@ for env_path in (
                 os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 API_KEY = os.getenv("ACC_API_KEY", "").strip()
+SESSION_COOKIE = "acc_session"
+SESSION_TTL_SECONDS = 8 * 60 * 60
+ACTIVE_SESSIONS: dict[str, float] = {}
 
 
-def verify_api_key(x_api_key: str | None = Header(default=None)):
-    if not API_KEY:
+def verify_api_key(
+    request: Request,
+    x_api_key: str | None = Header(default=None),
+    acc_session: str | None = Cookie(default=None),
+):
+    if not API_KEY or API_KEY == "coloque-sua-chave-secreta-aqui":
         raise HTTPException(status_code=503, detail="ACC_API_KEY not configured on server")
-    if not x_api_key or not secrets.compare_digest(x_api_key, API_KEY):
-        raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
+
+    if x_api_key and secrets.compare_digest(x_api_key, API_KEY):
+        return "api_key"
+
+    expires_at = ACTIVE_SESSIONS.get(acc_session or "")
+    if not expires_at or expires_at <= time.time():
+        ACTIVE_SESSIONS.pop(acc_session or "", None)
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        origin = request.headers.get("origin")
+        host = request.headers.get("host")
+        if not origin or urlsplit(origin).netloc != host:
+            raise HTTPException(status_code=403, detail="Invalid request origin")
+
+    return "browser_session"
 
 
 app = FastAPI(title="Agent Control Center Core", version="0.6.0")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 WEB_INDEX = Path(__file__).resolve().parents[2] / "web" / "index.html"
 
@@ -72,8 +86,51 @@ def health_check() -> dict:
     }
 
 
+@app.post("/api/v1/session")
+def create_browser_session(body: SessionLogin, request: Request, response: Response) -> dict:
+    if not API_KEY or API_KEY == "coloque-sua-chave-secreta-aqui":
+        raise HTTPException(status_code=503, detail="ACC_API_KEY not configured on server")
+    if not secrets.compare_digest(body.api_key, API_KEY):
+        raise HTTPException(status_code=401, detail="Invalid API key")
+
+    token = secrets.token_urlsafe(32)
+    ACTIVE_SESSIONS[token] = time.time() + SESSION_TTL_SECONDS
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=token,
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="strict",
+        path="/",
+    )
+    return {"authenticated": True, "expires_in": SESSION_TTL_SECONDS}
+
+
+@app.get("/api/v1/session", dependencies=[Depends(verify_api_key)])
+def check_browser_session() -> dict:
+    return {"authenticated": True}
+
+
+@app.delete("/api/v1/session")
+def delete_browser_session(
+    response: Response,
+    acc_session: str | None = Cookie(default=None),
+) -> dict:
+    ACTIVE_SESSIONS.pop(acc_session or "", None)
+    response.delete_cookie(key=SESSION_COOKIE, path="/", httponly=True, samesite="strict")
+    return {"authenticated": False}
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+    token = websocket.cookies.get(SESSION_COOKIE)
+    expires_at = ACTIVE_SESSIONS.get(token or "")
+    if not expires_at or expires_at <= time.time():
+        ACTIVE_SESSIONS.pop(token or "", None)
+        await websocket.close(code=1008, reason="Authentication required")
+        return
+
     await manager.connect(websocket)
     try:
         while True:
@@ -82,12 +139,12 @@ async def websocket_endpoint(websocket: WebSocket):
         manager.disconnect(websocket)
 
 
-@app.get("/api/v1/policies")
+@app.get("/api/v1/policies", dependencies=[Depends(verify_api_key)])
 def get_policies() -> dict[str, Any]:
     return load_policy()
 
 
-@app.put("/api/v1/policies")
+@app.put("/api/v1/policies", dependencies=[Depends(verify_api_key)])
 async def update_policies(body: dict[str, Any]) -> dict[str, Any]:
     updated = save_policy(body)
     await manager.broadcast({"type": "state_updated", "event_type": "policy.updated"})
@@ -193,7 +250,7 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
     }
 
 
-@app.get("/api/v1/agents")
+@app.get("/api/v1/agents", dependencies=[Depends(verify_api_key)])
 def list_agents(db: Session = Depends(get_db)) -> list[dict]:
     agents = db.query(models.Agent).order_by(models.Agent.last_seen.desc()).all()
     return [
@@ -207,7 +264,7 @@ def list_agents(db: Session = Depends(get_db)) -> list[dict]:
     ]
 
 
-@app.post("/api/v1/agents/{agent_id}/resolve")
+@app.post("/api/v1/agents/{agent_id}/resolve", dependencies=[Depends(verify_api_key)])
 async def resolve_agent_error(agent_id: str, db: Session = Depends(get_db)) -> dict:
     agent = db.query(models.Agent).filter(models.Agent.id == agent_id).first()
     if not agent:
@@ -232,7 +289,7 @@ async def resolve_agent_error(agent_id: str, db: Session = Depends(get_db)) -> d
     return {"id": agent.id, "status": agent.status}
 
 
-@app.get("/api/v1/events")
+@app.get("/api/v1/events", dependencies=[Depends(verify_api_key)])
 def list_events(limit: int = 50, db: Session = Depends(get_db)) -> list[dict]:
     events = (
         db.query(models.Event)
@@ -255,7 +312,7 @@ def list_events(limit: int = 50, db: Session = Depends(get_db)) -> list[dict]:
     ]
 
 
-@app.get("/api/v1/approvals")
+@app.get("/api/v1/approvals", dependencies=[Depends(verify_api_key)])
 def list_approvals(status: str = "pending", db: Session = Depends(get_db)) -> list[dict]:
     query = db.query(models.Approval)
     if status != "all":
@@ -290,7 +347,7 @@ def get_approval(approval_id: str, db: Session = Depends(get_db)) -> dict:
     }
 
 
-@app.post("/api/v1/approvals/{approval_id}/decide")
+@app.post("/api/v1/approvals/{approval_id}/decide", dependencies=[Depends(verify_api_key)])
 async def decide_approval(
     approval_id: str, body: ApprovalDecision, db: Session = Depends(get_db)
 ) -> dict:
