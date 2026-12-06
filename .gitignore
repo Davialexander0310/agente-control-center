@@ -1,4 +1,4 @@
-﻿__pycache__/
+__pycache__/
 *.py[cod]
 .venv/
 venv/
@@ -6,15 +6,8 @@ venv/
 *.db-shm
 *.db-wal
 .env
+apps/api/.env
 node_modules/
 dist/
 .vscode/
 .cursor/
-
-.env
-apps/api/.env
-.venv/
-
-.env
-apps/api/.env
-.venv/
