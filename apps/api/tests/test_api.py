@@ -1,5 +1,8 @@
 ﻿import os
 
+import pytest
+from starlette.websockets import WebSocketDisconnect
+
 os.environ["ACC_API_KEY"] = "test-secret-key-123"
 
 from fastapi.testclient import TestClient
