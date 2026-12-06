@@ -239,9 +239,17 @@ def test_executor_action_catalog_lists_only_enabled_actions():
     response = client.get("/api/v1/tasks/actions", headers=HEADERS)
     assert response.status_code == 200
     actions = response.json()
-    assert [action["id"] for action in actions] == ["open_notepad"]
-    assert actions[0]["requires_approval"] is True
-    assert actions[0]["platforms"] == ["windows"]
+    assert [action["id"] for action in actions] == [
+        "open_notepad",
+        "open_calculator",
+        "open_browser",
+        "get_system_info",
+        "get_running_processes",
+    ]
+    assert all(action["requires_approval"] is True for action in actions)
+    assert all(action["platforms"] == ["windows"] for action in actions)
+    process_action = next(action for action in actions if action["id"] == "get_running_processes")
+    assert process_action["risk"] == "medium"
 
 
 def test_executor_rejects_actions_not_in_catalog():
