@@ -30,3 +30,8 @@ class ApprovalDecision(BaseModel):
 
 class SessionLogin(BaseModel):
     api_key: str = Field(..., min_length=16, max_length=256)
+
+
+class AgentHeartbeat(BaseModel):
+    agent_id: str = Field(..., min_length=1, max_length=128)
+    agent_name: str = Field(..., min_length=1, max_length=200)
