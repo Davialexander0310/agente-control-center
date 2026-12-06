@@ -47,12 +47,12 @@ def open_calculator() -> tuple[str, str]:
 
 
 def open_browser() -> tuple[str, str]:
-    """Open the default browser on a blank page; no remote URL is accepted."""
+    """Open the default browser on a fixed, safe test page; no URL is accepted from the caller."""
     _require_windows()
-    opened = webbrowser.open("about:blank", new=2)
+    opened = webbrowser.open("https://example.com", new=2)
     if not opened:
         raise RuntimeError("Não foi possível abrir o navegador padrão.")
-    return "Navegador padrão aberto em uma página em branco.", ""
+    return "Navegador padrão aberto na página de teste example.com.", ""
 
 
 def get_system_info() -> tuple[str, str]:
