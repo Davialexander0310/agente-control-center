@@ -61,11 +61,11 @@ def verify_api_key(
     return "browser_session"
 
 
-app = FastAPI(title="Agent Control Center Core", version="0.6.0")
-app.mount("/assets", StaticFiles(directory=WEB_ASSETS, check_dir=False), name="assets")
-
 WEB_INDEX = Path(__file__).resolve().parents[2] / "web" / "index.html"
 WEB_ASSETS = Path(__file__).resolve().parents[2] / "web" / "assets"
+
+app = FastAPI(title="Agent Control Center Core", version="0.6.0")
+app.mount("/assets", StaticFiles(directory=WEB_ASSETS, check_dir=False), name="assets")
 
 
 @app.get("/")
