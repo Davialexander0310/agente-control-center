@@ -108,6 +108,38 @@ class ACCClient:
         self._heartbeat_threads.pop(agent_id, None)
         return True
 
+    def create_task(self, action: str, requested_by: str = "ACC") -> dict:
+        """Create a task that must be approved in the ACC before execution."""
+        return self._request(
+            "POST",
+            "/api/v1/tasks",
+            {"action": action, "requested_by": requested_by},
+        )
+
+    def claim_next_task(self, agent_id: str) -> dict:
+        """Claim the next approved task assigned to this agent."""
+        return self._request("GET", f"/api/v1/tasks/next/{agent_id}")
+
+    def submit_task_result(
+        self,
+        task_id: str,
+        agent_id: str,
+        status: str,
+        output: str = "",
+        error: str | None = None,
+    ) -> dict:
+        """Send an execution result back to the ACC."""
+        return self._request(
+            "POST",
+            f"/api/v1/tasks/{task_id}/result",
+            {
+                "agent_id": agent_id,
+                "status": status,
+                "output": output,
+                "error": error,
+            },
+        )
+
     def request_approval(
         self,
         agent_id: str,
