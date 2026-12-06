@@ -1,6 +1,7 @@
 """ACC Windows Executor with a small, approval-gated action allowlist."""
 import csv
 import io
+import json
 import logging
 import os
 import platform
@@ -108,15 +109,14 @@ def get_resource_usage() -> tuple[str, str]:
         check=True, capture_output=True, text=True, encoding="utf-8",
         errors="replace", timeout=20,
     )
-    import json
     data = json.loads(result.stdout)
     total = int(data["MemoryTotalMB"])
     free = int(data["MemoryFreeMB"])
     used = max(total - free, 0)
     percent = round((used / total) * 100, 1) if total else 0
     return (
-        f"Uso médio de CPU: {data['CpuPercent']}%\\n"
-        f"RAM usada: {used} MB de {total} MB ({percent}%)\\n"
+        f"Uso médio de CPU: {data['CpuPercent']}%\n"
+        f"RAM usada: {used} MB de {total} MB ({percent}%)\n"
         f"RAM livre: {free} MB",
         "",
     )
@@ -149,7 +149,7 @@ def capture_screen() -> tuple[str, str]:
     if not output_path.is_file() or output_path.stat().st_size == 0:
         raise RuntimeError("O Windows não gerou o arquivo de captura.")
     return (
-        f"Captura da tela principal salva localmente: {output_path}\\n"
+        f"Captura da tela principal salva localmente: {output_path}\n"
         "A imagem não foi enviada ao ACC Core.",
         "",
     )
