@@ -6,18 +6,20 @@
 
 Núcleo local de governança Human-in-the-Loop para supervisionar agentes de IA. O ACC recebe eventos, aplica políticas, registra solicitações de aprovação e apresenta alertas em uma interface web que também pode ser aberta em um celular.
 
-> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes básicos, políticas, aprovações e WebSocket. Existe um conector inicial do Windows Executor que mantém a presença via heartbeat; execução de ações locais, automações completas, tarefas próprias e pareamento PhoneBox ainda estão em desenvolvimento.
+> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes, políticas, aprovações, WebSocket e uma fila supervisionada de tarefas para o Windows Executor. O catálogo de ações está centralizado; nesta versão, somente a abertura do Bloco de Notas está habilitada. Automações completas, coordenação multiagente e pareamento PhoneBox ainda estão em desenvolvimento.
 
 ## Arquitetura atual
 
 ```mermaid
 flowchart LR
-    A[Agentes e integrações] -->|POST /api/v1/events + X-API-Key| B[API FastAPI]
+    A[Agentes e integrações] -->|Eventos e heartbeat| B[API FastAPI]
     B --> C[Motor de políticas]
-    C --> D[SQLite: agentes, eventos e aprovações]
+    C --> D[SQLite: agentes, eventos, aprovações e tarefas]
     B --> E[WebSocket autenticado]
     E --> F[Interface web]
-    F -->|Aprovar / rejeitar| B
+    F -->|Criar / aprovar / rejeitar tarefa| B
+    B -->|Fila de tarefas aprovadas| G[Windows Executor]
+    G -->|Resultado e heartbeat| B
 ```
 
 ## Recursos atuais
@@ -28,7 +30,9 @@ flowchart LR
 - Decisão humana de aprovações.
 - Atualizações de estado por WebSocket.
 - SDK Python para enviar eventos, aguardar decisões e manter heartbeat.
-- Conector inicial do Windows Executor para registrar presença do processo local no ACC (sem executar comandos nesta versão).
+- Presença do Windows Executor por heartbeat.
+- Fila persistente de tarefas com aprovação humana, execução e registro de resultados.
+- Catálogo central de ações do Executor, consultado pela interface e validado pelo backend e pelo processo local.
 - Interface web com alertas, histórico e controle por voz quando o navegador oferece suporte.
 
 ## Segurança e acesso
@@ -49,10 +53,16 @@ Não publique a chave nem a coloque no JavaScript. HTTP não protege o tráfego 
 3. Abra o endereço local exibido pelo inicializador e informe a chave na tela de login.
 4. Configure a variável de ambiente `ACC_API_KEY` nos agentes que serão conectados.
 
+Para iniciar o Windows Executor, abra outro PowerShell na raiz e execute:
+
+```powershell
+.\connectors\pc-executor\start.ps1
+```
+
 ## Testes
 
 ```powershell
-cd apps\\api
+cd apps\api
 python -m pytest -v
 ```
 
@@ -60,12 +70,12 @@ python -m pytest -v
 
 - [Auditoria de integração da nova interface](docs/ACC_UI_BACKEND_AUDIT.md)
 - [Documentação da API](apps/api/README.md)
-
+- [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)
 
 ## Execução supervisionada no Windows
 
-O ACC possui uma fila inicial de tarefas para o conector `pc-executor-01`. Na tela **Tarefas**, o operador pode solicitar a ação fixa **Abrir o Bloco de Notas**, aprová-la ou rejeitá-la e acompanhar o resultado.
+A tela **Tarefas** carrega as ações habilitadas por `GET /api/v1/tasks/actions`. Cada ação possui identificador, título, descrição, categoria, plataformas suportadas, risco e requisito de aprovação.
 
-O Executor consulta apenas tarefas aprovadas e executa uma lista explícita de ações permitidas. Nesta versão, não existe execução de comandos arbitrários, PowerShell ou scripts enviados pelo painel. Consulte [a documentação do conector](connectors/pc-executor/README.md) para iniciar e testar o fluxo.
+Todas as ações habilitadas nesta versão exigem aprovação humana. O backend valida o identificador e o Executor confere novamente o catálogo antes de chamar um handler local explicitamente permitido. A única ação habilitada atualmente é **Abrir o Bloco de Notas**.
 
-**Limitação:** esta é a primeira ação real integrada. Outras capacidades do Executor ainda não estão implementadas.
+O Executor não aceita comandos arbitrários, PowerShell, scripts, shell, caminhos ou argumentos enviados pelo painel. Consulte [a documentação do conector](connectors/pc-executor/README.md) para conhecer o fluxo e suas limitações.
