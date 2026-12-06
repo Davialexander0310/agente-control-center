@@ -3065,108 +3065,146 @@ function sendAssistantCommand(text) {
 /* ==========================================================================
    3. TELA: AGENTES
    ========================================================================== */
-function renderAgentes() {
-  const filtered = STATE.agents.filter(a => {
-    const matchStatus = STATE.agentFilter === 'todos' || a.status === STATE.agentFilter;
-    const q = STATE.agentSearch.toLowerCase();
-    const matchSearch = a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q) || a.tool.toLowerCase().includes(q);
-    return matchStatus && matchSearch;
-  });
+let REAL_AGENTS = [];
+let REAL_AGENTS_LOADED = false;
+let REAL_AGENTS_LOADING = false;
+let REAL_AGENTS_ERROR = '';
 
-  const selected = STATE.agents.find(a => a.id === STATE.selectedAgentId) || filtered[0] || STATE.agents[0];
+function loadRealAgents(force = false) {
+  if (REAL_AGENTS_LOADING || (REAL_AGENTS_LOADED && !force)) return;
+  REAL_AGENTS_LOADING = true;
+  REAL_AGENTS_ERROR = '';
+  fetch('/api/v1/agents', {
+    method: 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store'
+  })
+    .then(async response => {
+      if (response.status === 401) throw new Error('Sua sessão expirou. Saia e entre novamente no ACC.');
+      if (!response.ok) throw new Error('A API respondeu com erro HTTP ' + response.status + '.');
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error('A resposta da API de agentes está em formato inesperado.');
+      REAL_AGENTS = data;
+      REAL_AGENTS_LOADED = true;
+    })
+    .catch(error => {
+      REAL_AGENTS_ERROR = error.message || 'Não foi possível carregar os agentes.';
+    })
+    .finally(() => {
+      REAL_AGENTS_LOADING = false;
+      if (STATE.route === 'agentes') renderAll();
+    });
+}
+
+function realAgentStatus(status) {
+  const map = {
+    online: ['tag-ok', 'ONLINE'],
+    blocked: ['tag-warn', 'BLOQUEADO'],
+    error: ['tag-err', 'ERRO'],
+    offline: ['', 'OFFLINE']
+  };
+  const [cls, label] = map[status] || ['', String(status || 'DESCONHECIDO').toUpperCase()];
+  return `<span class="tag ${cls}">${escapeHtml(label)}</span>`;
+}
+
+function formatAgentSeen(value) {
+  if (!value) return 'Ainda não informado';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Data indisponível';
+  return date.toLocaleString('pt-BR');
+}
+
+function renderAgentes() {
+  if (!REAL_AGENTS_LOADED && !REAL_AGENTS_LOADING && !REAL_AGENTS_ERROR) {
+    loadRealAgents();
+  }
+
+  const q = STATE.agentSearch.toLowerCase();
+  const filtered = REAL_AGENTS.filter(agent => {
+    const matchesSearch = String(agent.name || '').toLowerCase().includes(q)
+      || String(agent.id || '').toLowerCase().includes(q);
+    const matchesStatus = STATE.agentFilter === 'todos'
+      || (STATE.agentFilter === 'online' && agent.status === 'online')
+      || (STATE.agentFilter === 'blocked' && agent.status === 'blocked')
+      || (STATE.agentFilter === 'error' && agent.status === 'error');
+    return matchesSearch && matchesStatus;
+  });
+  const selected = REAL_AGENTS.find(agent => agent.id === STATE.selectedAgentId) || filtered[0] || null;
+
+  if (selected && STATE.selectedAgentId !== selected.id) STATE.selectedAgentId = selected.id;
 
   return `
     <div class="sim-notice">
-      <span class="status-dot accent"></span>
-      <span>DADOS DEMONSTRATIVOS: Os agentes abaixo (Claude Code, Codex, Gemini, OpenCode, Cursor) são instâncias simuladas localmente para validação da interface.</span>
+      <span class="status-dot ${REAL_AGENTS_ERROR ? 'err' : REAL_AGENTS_LOADED ? 'ok' : 'accent'}"></span>
+      <span>${REAL_AGENTS_ERROR ? 'FALHA AO CONSULTAR A API: ' + escapeHtml(REAL_AGENTS_ERROR) : 'DADOS REAIS · Lista recebida de /api/v1/agents. O ACC exibe somente agentes que já enviaram eventos ao backend.'}</span>
     </div>
 
     <div class="toolbar">
       <div class="tabs">
         ${[
           ['todos', 'Todos'],
-          ['trabalhando', 'Trabalhando'],
-          ['pausado', 'Pausados'],
-          ['erro', 'Com Erro'],
-          ['aguardando_aprovacao', 'Aguardando Aprovação']
-        ].map(([k, lbl]) => `
-          <button class="tab-btn ${STATE.agentFilter === k ? 'active' : ''}" onclick="STATE.agentFilter='${k}';renderAll()">${lbl}</button>
+          ['online', 'Online'],
+          ['blocked', 'Bloqueados'],
+          ['error', 'Com Erro']
+        ].map(([key, label]) => `
+          <button class="tab-btn ${STATE.agentFilter === key ? 'active' : ''}" onclick="STATE.agentFilter='${key}';renderAll()">${label}</button>
         `).join('')}
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <input class="input" placeholder="Buscar agente..." value="${escapeHtml(STATE.agentSearch)}" oninput="STATE.agentSearch=this.value;renderAll()">
-        <button class="btn btn-primary btn-sm" onclick="openNewAgentModal()">+ Registrar Agente Simulado</button>
+        <button class="btn btn-sm" onclick="loadRealAgents(true)" ${REAL_AGENTS_LOADING ? 'disabled' : ''}>↻ Atualizar</button>
       </div>
     </div>
 
-    <div class="master-detail">
-      <div class="master-pane">
-        ${filtered.length === 0 ? `<div class="empty-state"><div class="mono">NENHUM AGENTE ENCONTRADO</div><button class="btn btn-sm" onclick="STATE.agentFilter='todos';STATE.agentSearch='';renderAll()">Limpar filtros</button></div>` : `
+    ${REAL_AGENTS_LOADING && !REAL_AGENTS_LOADED ? `
+      <div class="empty-state"><div class="mono">CONSULTANDO API DE AGENTES...</div><div class="text-2">Aguardando resposta do backend local.</div></div>
+    ` : REAL_AGENTS_ERROR && !REAL_AGENTS_LOADED ? `
+      <div class="empty-state"><div class="mono text-err">NÃO FOI POSSÍVEL CARREGAR OS AGENTES</div><div class="text-2">${escapeHtml(REAL_AGENTS_ERROR)}</div><button class="btn btn-primary btn-sm" onclick="loadRealAgents(true)">Tentar novamente</button></div>
+    ` : REAL_AGENTS.length === 0 ? `
+      <div class="empty-state">
+        <div class="mono">NENHUM AGENTE REGISTRADO</div>
+        <div class="text-2">O backend ainda não recebeu eventos de nenhum agente. Quando um conector enviar o primeiro evento, ele aparecerá aqui.</div>
+        <button class="btn btn-sm" onclick="loadRealAgents(true)">Atualizar lista</button>
+      </div>
+    ` : filtered.length === 0 ? `
+      <div class="empty-state"><div class="mono">NENHUM AGENTE ENCONTRADO</div><button class="btn btn-sm" onclick="STATE.agentFilter='todos';STATE.agentSearch='';renderAll()">Limpar filtros</button></div>
+    ` : `
+      <div class="master-detail">
+        <div class="master-pane">
           <table class="tech-table">
-            <thead>
-              <tr><th>ID</th><th>Agente / Ferramenta</th><th>Estado</th><th>Atividade Atual</th></tr>
-            </thead>
+            <thead><tr><th>ID</th><th>Agente</th><th>Estado</th><th>Último contato</th></tr></thead>
             <tbody>
-              ${filtered.map(a => `
-                <tr class="${selected && selected.id === a.id ? 'selected' : ''}" style="cursor:pointer;" onclick="STATE.selectedAgentId='${a.id}';renderAll()">
-                  <td class="mono text-3">${a.id}</td>
-                  <td>
-                    <div style="display:flex;align-items:center;gap:10px;">
-                      ${getAgentLogoSvg(a.name, 16, true)}
-                      <div>
-                        <strong>${escapeHtml(a.name)}</strong>
-                        <div class="mono text-3" style="font-size:10px;">${escapeHtml(a.tool)}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>${agentStatusTag(a.status)}</td>
-                  <td class="text-2">${escapeHtml(a.activity)}</td>
+              ${filtered.map(agent => `
+                <tr class="${selected && selected.id === agent.id ? 'selected' : ''}" style="cursor:pointer;" onclick="STATE.selectedAgentId='${escapeHtml(agent.id)}';renderAll()">
+                  <td class="mono text-3">${escapeHtml(agent.id)}</td>
+                  <td><strong>${escapeHtml(agent.name)}</strong></td>
+                  <td>${realAgentStatus(agent.status)}</td>
+                  <td class="text-2">${escapeHtml(formatAgentSeen(agent.last_seen))}</td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
-        `}
-      </div>
-
-      <div class="detail-pane">
-        ${selected ? `
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-            <div style="display:flex;align-items:center;gap:12px;">
-              ${getAgentLogoSvg(selected.name, 26, true)}
+        </div>
+        <div class="detail-pane">
+          ${selected ? `
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
               <div>
-                <div class="mono text-3" style="font-size:10px;">${selected.id} · ${escapeHtml(selected.session)}</div>
-                <h2 style="margin:2px 0 4px;font-size:16px;">${escapeHtml(selected.name)}</h2>
-                <div class="text-2" style="font-size:12px;">${escapeHtml(selected.role)}</div>
+                <div class="mono text-3" style="font-size:10px;">IDENTIFICADOR · ${escapeHtml(selected.id)}</div>
+                <h2 style="margin:4px 0;font-size:16px;">${escapeHtml(selected.name)}</h2>
+                <div class="text-2" style="font-size:12px;">Registro recebido pelo ACC Core</div>
               </div>
+              ${realAgentStatus(selected.status)}
             </div>
-            ${agentStatusTag(selected.status)}
-          </div>
-
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${selected.status === 'aguardando_aprovacao'
-              ? `<button class="btn btn-primary btn-sm" onclick="navigate('aprovacoes')">Ir para Aprovação</button>`
-              : `<button class="btn btn-primary btn-sm" onclick="toggleAgentStatus('${selected.id}')">${selected.status === 'trabalhando' ? 'Pausar Agente' : 'Iniciar Agente'}</button>`
-            }
-            <button class="btn btn-sm" onclick="restartAgent('${selected.id}')">Reiniciar</button>
-            <button class="btn btn-sm" onclick="sendQuickAgentInstruction('${selected.id}')">Enviar Instrução</button>
-          </div>
-
-          <div class="kv-grid">
-            <div class="kv-cell"><div class="kv-label">Ferramenta</div><div class="kv-val">${escapeHtml(selected.tool)}</div></div>
-            <div class="kv-cell"><div class="kv-label">Tarefa Vinculada</div><div class="kv-val">${escapeHtml(selected.taskId || '—')}</div></div>
-            <div class="kv-cell"><div class="kv-label">CPU Simulada</div><div class="kv-val">${selected.cpu}%</div></div>
-            <div class="kv-cell"><div class="kv-label">Memória</div><div class="kv-val">${selected.mem}</div></div>
-          </div>
-
-          <div>
-            <div class="mono text-3" style="font-size:10px;margin-bottom:6px;">CONSOLE DE LOG DO AGENTE (SIMULADO)</div>
-            <div class="console-box">
-              ${selected.logs.map(l => `<div>${escapeHtml(l)}</div>`).join('')}
+            <div class="kv-grid">
+              <div class="kv-cell"><div class="kv-label">ID do Agente</div><div class="kv-val">${escapeHtml(selected.id)}</div></div>
+              <div class="kv-cell"><div class="kv-label">Estado reportado</div><div class="kv-val">${escapeHtml(selected.status)}</div></div>
+              <div class="kv-cell"><div class="kv-label">Último contato</div><div class="kv-val">${escapeHtml(formatAgentSeen(selected.last_seen))}</div></div>
             </div>
-          </div>
-        ` : ''}
+            <div class="sim-notice"><span class="status-dot accent"></span><span>Controles de iniciar, pausar e reiniciar ficam desativados nesta etapa: a API atual ainda não possui comandos reais para o processo do agente.</span></div>
+          ` : ''}
+        </div>
       </div>
-    </div>
+    `}
   `;
 }
 
