@@ -33,7 +33,7 @@ _ACTIONS: dict[str, dict[str, Any]] = {
     "open_browser": {
         "id": "open_browser",
         "title": "Abrir o Navegador",
-        "description": "Abre o navegador padrão em uma página em branco.",
+        "description": "Abre o navegador padrão em uma página pública reservada para testes (example.com).",
         "category": "Aplicativos",
         "platforms": ["windows"],
         "risk": "low",
