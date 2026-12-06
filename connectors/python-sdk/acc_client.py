@@ -1,8 +1,14 @@
 ﻿import json
+import logging
 import os
+import threading
 import time
 import urllib.request
 from typing import Any
+
+
+logger = logging.getLogger(__name__)
+
 
 class ACCClient:
     def __init__(self, base_url: str = "http://localhost:8000", api_key: str | None = None):
@@ -10,6 +16,7 @@ class ACCClient:
         self.api_key = (api_key or os.getenv("ACC_API_KEY", "")).strip()
         if not self.api_key:
             raise ValueError("Informe api_key ou configure ACC_API_KEY no ambiente.")
+        self._heartbeat_threads: dict[str, tuple[threading.Event, threading.Thread]] = {}
 
     def _request(self, method: str, path: str, body: dict | None = None) -> dict:
         url = f"{self.base_url}{path}"
@@ -45,6 +52,61 @@ class ACCClient:
                 "payload": payload or {},
             },
         )
+
+    def heartbeat(self, agent_id: str, agent_name: str) -> dict:
+        """Send one presence heartbeat to the ACC Core."""
+        return self._request(
+            "POST",
+            "/api/v1/agents/heartbeat",
+            {"agent_id": agent_id, "agent_name": agent_name},
+        )
+
+    def start_heartbeat(
+        self,
+        agent_id: str,
+        agent_name: str,
+        interval: float = 30.0,
+    ) -> None:
+        """Send heartbeats in the background until stop_heartbeat is called."""
+        if interval < 5:
+            raise ValueError("O intervalo mínimo do heartbeat é de 5 segundos.")
+        if agent_id in self._heartbeat_threads:
+            stop_event, thread = self._heartbeat_threads[agent_id]
+            if thread.is_alive():
+                return
+            self._heartbeat_threads.pop(agent_id, None)
+
+        stop_event = threading.Event()
+
+        def run() -> None:
+            while not stop_event.is_set():
+                try:
+                    self.heartbeat(agent_id, agent_name)
+                except Exception:
+                    logger.exception("Falha ao enviar heartbeat do agente %s", agent_id)
+                if stop_event.wait(interval):
+                    break
+            self._heartbeat_threads.pop(agent_id, None)
+
+        thread = threading.Thread(
+            target=run,
+            name=f"acc-heartbeat-{agent_id}",
+            daemon=True,
+        )
+        self._heartbeat_threads[agent_id] = (stop_event, thread)
+        thread.start()
+
+    def stop_heartbeat(self, agent_id: str) -> bool:
+        """Stop the background heartbeat for an agent. Returns whether it existed."""
+        heartbeat = self._heartbeat_threads.get(agent_id)
+        if not heartbeat:
+            return False
+        stop_event, thread = heartbeat
+        stop_event.set()
+        if thread is not threading.current_thread():
+            thread.join(timeout=2)
+        self._heartbeat_threads.pop(agent_id, None)
+        return True
 
     def request_approval(
         self,
