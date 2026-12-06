@@ -167,3 +167,43 @@ def test_agent_presence_handles_naive_database_timestamps():
     now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
     naive_seen = datetime(2026, 12, 6, 11, 59)
     assert main.calculate_agent_presence(naive_seen, now) == "online"
+
+
+def test_agent_heartbeat_registers_and_refreshes_presence():
+    from datetime import datetime
+
+    agent_id = "heartbeat-test-agent"
+    first = client.post(
+        "/api/v1/agents/heartbeat",
+        headers=HEADERS,
+        json={"agent_id": agent_id, "agent_name": "Agente Heartbeat"},
+    )
+    assert first.status_code == 200
+    assert first.json()["accepted"] is True
+
+    listed = client.get("/api/v1/agents", headers=HEADERS)
+    agent = next(item for item in listed.json() if item["id"] == agent_id)
+    assert agent["presence"] == "online"
+    assert agent["status"] == "online"
+    assert datetime.fromisoformat(agent["last_seen"]) is not None
+
+    second = client.post(
+        "/api/v1/agents/heartbeat",
+        headers=HEADERS,
+        json={"agent_id": agent_id, "agent_name": "Agente Heartbeat Atualizado"},
+    )
+    assert second.status_code == 200
+    assert second.json()["accepted"] is True
+
+    refreshed = client.get("/api/v1/agents", headers=HEADERS)
+    agent = next(item for item in refreshed.json() if item["id"] == agent_id)
+    assert agent["name"] == "Agente Heartbeat Atualizado"
+    assert agent["presence"] == "online"
+
+
+def test_agent_heartbeat_requires_authentication():
+    response = client.post(
+        "/api/v1/agents/heartbeat",
+        json={"agent_id": "no-auth-agent", "agent_name": "Sem Autenticacao"},
+    )
+    assert response.status_code == 401
