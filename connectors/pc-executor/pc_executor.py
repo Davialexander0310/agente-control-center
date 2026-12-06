@@ -3,15 +3,17 @@ import logging
 import os
 import subprocess
 import sys
-import threading
 import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SDK_PATH = REPO_ROOT / "connectors" / "python-sdk"
+API_APP_PATH = REPO_ROOT / "apps" / "api" / "app"
 sys.path.insert(0, str(SDK_PATH))
+sys.path.insert(0, str(API_APP_PATH))
 
 from acc_client import ACCClient  # noqa: E402
+from action_catalog import get_action_definition  # noqa: E402
 
 
 AGENT_ID = os.getenv("ACC_AGENT_ID", "pc-executor-01")
@@ -21,17 +23,35 @@ HEARTBEAT_INTERVAL = float(os.getenv("ACC_HEARTBEAT_INTERVAL", "30"))
 POLL_INTERVAL = float(os.getenv("ACC_TASK_POLL_INTERVAL", "2"))
 
 
+def open_notepad() -> tuple[str, str]:
+    """Open the fixed Windows Notepad executable without invoking a shell."""
+    if os.name != "nt":
+        raise RuntimeError("A ação abrir Bloco de Notas só é suportada no Windows.")
+    subprocess.Popen(["notepad.exe"], close_fds=True)
+    return "Bloco de Notas aberto com sucesso.", ""
+
+
+ACTION_HANDLERS = {
+    "open_notepad": open_notepad,
+}
+
+
 def execute_task(task: dict) -> tuple[str, str]:
-    """Execute only explicitly supported, fixed actions. Never invoke a shell."""
-    action = task.get("action")
+    """Resolve a task through the catalog and a fixed local handler allowlist."""
+    action_id = str(task.get("action", ""))
+    definition = get_action_definition(action_id)
+    if not definition or definition.get("enabled") is not True:
+        raise ValueError(f"Ação não cadastrada ou indisponível: {action_id!r}")
 
-    if action == "open_notepad":
-        if os.name != "nt":
-            raise RuntimeError("A ação abrir Bloco de Notas só é suportada no Windows.")
-        subprocess.Popen(["notepad.exe"], close_fds=True)
-        return "Bloco de Notas aberto com sucesso.", ""
+    platform = "windows" if os.name == "nt" else "other"
+    if platform not in definition.get("platforms", []):
+        raise RuntimeError(f"A ação {action_id!r} não é suportada nesta plataforma.")
 
-    raise ValueError(f"Ação não permitida pelo Executor: {action!r}")
+    handler = ACTION_HANDLERS.get(action_id)
+    if handler is None:
+        raise ValueError(f"Ação sem executor implementado: {action_id!r}")
+
+    return handler()
 
 
 def process_pending_tasks(client: ACCClient) -> None:
@@ -44,7 +64,7 @@ def process_pending_tasks(client: ACCClient) -> None:
     logging.info("Tarefa recebida: %s — %s", task_id, task.get("title", ""))
 
     try:
-        output, error = execute_task(task)
+        output, _ = execute_task(task)
         client.submit_task_result(
             task_id=task_id,
             agent_id=AGENT_ID,
