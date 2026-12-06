@@ -24,7 +24,7 @@ if (-not $ApiKey -or $ApiKey -eq "coloque-sua-chave-secreta-aqui") {
     $EnvLines += "ACC_API_KEY=$ApiKey"
     [System.IO.File]::WriteAllLines($EnvPath, $EnvLines, ([System.Text.UTF8Encoding]::new($false)))
 
-    Write-Host "[SEGURANCA] Uma chave aleatoria foi criada e salva em apps\\api\\.env." -ForegroundColor Green
+    Write-Host "[SEGURANCA] Uma chave aleatoria foi criada e salva em apps\api\.env." -ForegroundColor Green
     Write-Host "Copie a chave abaixo para configurar seus agentes:" -ForegroundColor Yellow
     Write-Host $ApiKey -ForegroundColor Yellow
 }
