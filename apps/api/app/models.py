@@ -10,6 +10,7 @@ class Agent(Base):
     status = Column(String, default="online")
     last_seen = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     last_heartbeat = Column(DateTime, nullable=True)
+    capabilities = Column(JSON, nullable=False, default=list)
 
 class Event(Base):
     __tablename__ = "events"
