@@ -46,4 +46,4 @@ else {
 
 Write-Host ""
 Write-Host "VALIDAÇÃO LOCAL CONCLUÍDA" -ForegroundColor Green
-Write-Host "As ações de interface/Windows ainda precisam de teste integrado manual."
+Write-Host "O gateway MCP precisa ser instalado com connectors\mcp-gateway\install.ps1 antes de testar a integração com um host MCP."
