@@ -45,6 +45,28 @@ Campos de utilização são contadores cumulativos informados pela fonte, não v
 
 Status aceitos: `active`, `idle`, `completed` e `unknown`. O limite de consulta é de 1 a 100 registros.
 
+## Vincular eventos à sessão
+
+O campo opcional `session_id` em `POST /api/v1/events` associa um evento a uma sessão já registrada. O ACC verifica se a sessão pertence ao mesmo `agent_id`; uma associação inválida é rejeitada.
+
+Exemplo:
+
+```json
+{
+  "agent_id": "my-agent",
+  "agent_name": "Meu agente",
+  "session_id": "id-interno-da-sessao-no-acc",
+  "event_type": "task.started",
+  "title": "Iniciou análise"
+}
+```
+
+- `GET /api/v1/sessions/{id}/events` retorna a linha do tempo da sessão em ordem cronológica.
+- `GET /api/v1/events` também inclui `session_id` em cada evento.
+- Eventos sem `session_id` continuam aceitos para manter compatibilidade com conectores antigos.
+- Eventos associados atualizam `last_activity_at` somente quando têm um horário mais recente.
+- O ACC não associa automaticamente eventos antigos por aproximação de horário ou nome; a origem precisa informar o ID da sessão.
+
 ## Privacidade e limites
 
 - O contrato recebe nome do projeto, não caminho absoluto do computador.
