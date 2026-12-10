@@ -27,6 +27,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest httpx
 
+      - name: Compile Python connectors
+        run: python -m compileall -q ../../connectors/python-sdk ../../connectors/pc-executor
+
       - name: Run pytest suite
         env:
           ACC_API_KEY: test-secret-key-ci
