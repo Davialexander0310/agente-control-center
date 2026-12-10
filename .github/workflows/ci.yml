@@ -39,7 +39,10 @@ jobs:
       - name: Run Python SDK tests
         run: python -m pytest -v ../../connectors/python-sdk/tests
 
-      - name: Run Cursor connector tests\n        run: python -m unittest discover -s ../../connectors/cursor/tests -v\n\n      - name: Run pytest suite
+      - name: Run Cursor connector tests
+        run: python -m unittest discover -s ../../connectors/cursor/tests -v
+
+      - name: Run pytest suite
         env:
           ACC_API_KEY: test-secret-key-ci
         run: python -m pytest -v --ignore=tests/e2e
