@@ -82,7 +82,7 @@ Na raiz do repositório, execute o script de validação:
 .\validate.ps1
 ```
 
-Ele roda os 21 testes da API e compila os conectores Python. Se Node.js estiver instalado, também verifica a sintaxe do JavaScript da tela Tarefas. As ações que dependem do Windows continuam exigindo teste integrado na máquina.
+Ele roda os testes da API, compila os conectores Python e, se Node.js estiver instalado, verifica a sintaxe dos scripts JavaScript do painel. Na CI do GitHub, testes de navegador com Playwright verificam o login, a navegação, a autenticação das rotas e a tela de sessões. Ações que dependem do Windows ou de um host de IA real continuam exigindo validação nesse ambiente.
 
 Para executar somente os testes da API:
 
