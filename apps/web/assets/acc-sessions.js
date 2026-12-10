@@ -1,6 +1,7 @@
 (function () {
   const endpoint = "/api/v1/sessions";
   let rows = [];
+  let selectedSessionId = "";
   let loading = false;
   let error = "";
 
@@ -66,7 +67,7 @@
       return;
     }
     target.innerHTML =
-      '<div class="table-wrap"><table class="tech-table"><thead><tr><th>Sessão</th><th>Provedor</th><th>Projeto</th><th>Modelo</th><th>Estado</th><th>Última atividade</th><th>Tokens reportados</th></tr></thead><tbody>' +
+      '<div class="table-wrap"><table class="tech-table"><thead><tr><th>Sessão</th><th>Provedor</th><th>Projeto</th><th>Modelo</th><th>Estado</th><th>Última atividade</th><th>Tokens reportados</th><th></th></tr></thead><tbody>' +
       rows.map(function (session) {
         return '<tr><td><strong>' + escapeHtml(session.display_name || session.agent_name) + '</strong><div class="mono text-3" style="font-size:10px;">' +
           escapeHtml(session.external_session_id) + '</div></td><td>' + escapeHtml(session.provider) +
@@ -74,9 +75,40 @@
           '</td><td>' + escapeHtml(session.model || "—") +
           '</td><td>' + statusTag(session.status) +
           '</td><td class="text-2">' + escapeHtml(formatDate(session.last_activity_at)) +
-          '</td><td class="mono">' + escapeHtml(tokenCount(session)) + '</td></tr>';
+          '</td><td class="mono">' + escapeHtml(tokenCount(session)) +
+          '</td><td><button class="btn btn-xs" type="button" data-acc-session-events="' + escapeHtml(session.id) + '">Ver eventos</button></td></tr>';
       }).join("") +
       "</tbody></table></div>";
+  }
+
+  async function loadSessionEvents(sessionId) {
+    const target = document.getElementById("acc-session-events");
+    if (!target) return;
+    selectedSessionId = sessionId;
+    target.style.display = "block";
+    target.innerHTML = '<div class="text-3 mono">CARREGANDO LINHA DO TEMPO...</div>';
+    try {
+      const response = await fetch(endpoint + "/" + encodeURIComponent(sessionId) + "/events", {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Não foi possível consultar os eventos.");
+      if (!Array.isArray(data)) throw new Error("A API retornou um formato de eventos inesperado.");
+      const session = rows.find(function (item) { return item.id === sessionId; });
+      target.innerHTML =
+        '<div class="toolbar"><div><div class="mono text-accent" style="font-size:10px;letter-spacing:.08em;">LINHA DO TEMPO REPORTADA</div><strong>' +
+        escapeHtml(session ? (session.display_name || session.agent_name) : "Sessão") +
+        '</strong></div><span class="text-3 mono">' + data.length + ' evento(s)</span></div>' +
+        (data.length ? '<div style="display:grid;gap:8px;margin-top:12px;">' + data.map(function (item) {
+          return '<div style="display:flex;gap:12px;align-items:flex-start;padding:10px;border-left:2px solid var(--border);background:var(--surface-2);">' +
+            '<div style="min-width:125px;" class="mono text-3">' + escapeHtml(formatDate(item.timestamp)) + '</div>' +
+            '<div><strong>' + escapeHtml(item.title) + '</strong><div class="mono text-3" style="margin-top:4px;">' +
+            escapeHtml(item.event_type) + ' · ' + escapeHtml(item.severity) + '</div></div></div>';
+        }).join("") + '</div>' : '<div class="text-3" style="padding:18px 0;">Nenhum evento foi associado a esta sessão.</div>');
+    } catch (err) {
+      target.innerHTML = '<div class="tag tag-err" style="padding:12px;">' + escapeHtml(err.message || "Falha ao carregar eventos.") + '</div>';
+    }
   }
 
   async function loadSessions() {
@@ -118,6 +150,7 @@
         '<select data-acc-session-status aria-label="Filtrar estado" style="padding:9px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);"><option value="">Todos os estados</option><option value="active">Ativas</option><option value="idle">Ociosas</option><option value="completed">Encerradas</option><option value="unknown">Desconhecidas</option></select>' +
       '</div>' +
       '<div id="acc-session-list" class="surface-card" style="padding:14px;border:1px solid var(--border);background:var(--surface-1);">CARREGANDO SESSÕES...</div>' +
+      '<div id="acc-session-events" class="surface-card" style="display:none;margin-top:12px;padding:14px;border:1px solid var(--border);background:var(--surface-1);"></div>' +
     '</section>';
   }
 
@@ -158,6 +191,8 @@
 
   document.addEventListener("click", function (event) {
     if (event.target.closest("[data-acc-session-refresh]")) loadSessions();
+    const sessionButton = event.target.closest("[data-acc-session-events]");
+    if (sessionButton) loadSessionEvents(sessionButton.getAttribute("data-acc-session-events"));
   });
   document.addEventListener("change", function (event) {
     if (event.target.matches("[data-acc-session-provider], [data-acc-session-status]")) loadSessions();
