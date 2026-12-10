@@ -45,6 +45,8 @@ Campos de utilização são contadores cumulativos informados pela fonte, não v
 
 Status aceitos: `active`, `idle`, `completed` e `unknown`. O limite de consulta é de 1 a 100 registros.
 
+Eventos de ciclo de vida aceitos incluem `session.started` e `session.ended`. O conector Cursor envia esses eventos quando os hooks correspondentes são disparados.
+
 ## Vincular eventos à sessão
 
 O campo opcional `session_id` em `POST /api/v1/events` associa um evento a uma sessão já registrada. O ACC verifica se a sessão pertence ao mesmo `agent_id`; uma associação inválida é rejeitada.
