@@ -41,6 +41,26 @@ acc.emit(
 )
 ```
 
+## Reportar sessões
+
+O SDK oferece `report_session` para criar ou atualizar uma sessão no contrato comum do ACC. A combinação de provedor e identificador externo é idempotente.
+
+```python
+acc.report_session(
+    provider="custom-agent",
+    external_session_id="session-123",
+    agent_id=AGENT_ID,
+    agent_name=AGENT_NAME,
+    status="active",
+    display_name="Implementação do recurso",
+    project_name="Projeto local",
+    model="modelo-informado-pelo-host",
+    usage={"input_tokens": 1200, "output_tokens": 300},
+)
+```
+
+Envie apenas campos que o host realmente disponibiliza. Os contadores de utilização são totais cumulativos reportados pela fonte. O SDK não descobre sessões sozinho e não coleta prompts, conteúdo de arquivos ou caminhos locais completos.
+
 ## Heartbeat contínuo
 
 ```python
