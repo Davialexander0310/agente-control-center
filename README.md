@@ -26,6 +26,8 @@ flowchart LR
 
 ## Recursos atuais
 
+- API comum de sessões em `/api/v1/sessions`, independente do provedor, com atualização idempotente e métricas cumulativas opcionais.
+
 - Recepção de eventos de agentes por REST.
 - Avaliação de risco por severidade, palavras-chave e limites configurados.
 - Registro de agentes, eventos e aprovações em SQLite.
@@ -96,6 +98,8 @@ python -m pytest -v
 - [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)
 - [Gateway MCP universal](connectors/mcp-gateway/README.md)
 - [Conectando um agente Python pelo SDK](connectors/python-sdk/README.md)
+- [Direção do produto](docs/PRODUCT_DIRECTION.md)
+- [Contrato da API de sessões](docs/SESSION_API.md)
 
 ## Execução supervisionada no Windows
 
