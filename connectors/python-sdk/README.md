@@ -75,7 +75,12 @@ else:
 
 A aprovação apenas comunica a decisão ao agente; o próprio agente deve verificar o retorno e respeitar a recusa. Não envie senhas, tokens, dados pessoais ou conteúdo secreto no título, descrição ou payload dos eventos.
 
-## Template executável\n\nHá um template em `examples/agent_integration_template.py`. Ele demonstra heartbeat, evento de início/conclusão e captura de erros. Substitua `run_agent_work()` pela rotina real do seu agente; o exemplo não inclui nem simula um provedor de LLM.\n\n## Modelo de integração\n
+## Template executável
+
+Há um template em `examples/agent_integration_template.py`. Ele demonstra heartbeat, evento de início/conclusão e captura de erros. Substitua `run_agent_work()` pela rotina real do seu agente; o exemplo não inclui nem simula um provedor de LLM.
+
+## Modelo de integração
+
 1. Crie um identificador estável para cada agente.
 2. Inicialize `ACCClient` com a chave obtida por variável de ambiente.
 3. Inicie heartbeat em segundo plano durante a vida do agente.
