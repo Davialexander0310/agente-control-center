@@ -46,6 +46,15 @@ async def create_task(body: TaskCreate, db: Session = Depends(get_db)) -> dict:
     if action.get("requires_approval") is not True:
         raise HTTPException(status_code=409, detail="Ação sem aprovação humana não está habilitada.")
 
+    executor = db.query(models.Agent).filter(models.Agent.id == EXECUTOR_AGENT_ID).first()
+    if not executor:
+        db.add(models.Agent(
+            id=EXECUTOR_AGENT_ID,
+            name="ACC Windows Executor",
+            status="online",
+            last_heartbeat=None,
+        ))
+
     task = models.Task(
         id=str(uuid4()),
         action=body.action,
