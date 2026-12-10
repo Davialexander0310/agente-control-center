@@ -74,6 +74,6 @@ Pressione `Ctrl+C` no terminal do Executor. O processo para de enviar heartbeats
 
 - As ações são fixas e limitadas ao catálogo; cada handler precisa existir na allowlist local.
 - O catálogo descreve as ações, mas a execução exige um handler explícito no Executor.
-- Não há cancelamento de tarefa já iniciada nem recuperação automática de tarefas interrompidas.
+- Tarefas pendentes ou aprovadas ainda não retiradas pelo Executor podem ser canceladas no painel. Uma tarefa em execução não pode ser interrompida por cancelamento no ACC.\n- Não há recuperação automática de tarefas interrompidas se o Executor ou o Windows fechar durante a execução.
 - O polling é local e autenticado com a chave do ACC.
 - Não habilite execução arbitrária de comandos como atalho.
