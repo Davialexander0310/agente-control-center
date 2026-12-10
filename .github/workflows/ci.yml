@@ -36,6 +36,9 @@ jobs:
           ACC_API_KEY: ci-placeholder-key
         run: python -c "import runpy; runpy.run_path('../../connectors/mcp-gateway/server.py')"
 
+      - name: Run Python SDK tests
+        run: python -m pytest -v ../../connectors/python-sdk/tests
+
       - name: Run pytest suite
         env:
           ACC_API_KEY: test-secret-key-ci
