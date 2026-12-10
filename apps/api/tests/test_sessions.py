@@ -73,13 +73,19 @@ def test_upsert_is_idempotent_for_provider_and_external_session_id():
         last_activity_at="2026-12-09T10:10:00Z",
         usage={"input_tokens": 1500, "output_tokens": 450},
     )
+    second_payload.pop("started_at")
+    second_payload.pop("display_name")
+    second_payload.pop("project_name")
     second = client.post("/api/v1/sessions", headers=HEADERS, json=second_payload)
 
     assert first.status_code == second.status_code == 200
     assert first.json()["id"] == second.json()["id"]
     assert second.json()["status"] == "idle"
+    assert second.json()["started_at"] == first.json()["started_at"]
+    assert second.json()["display_name"] == "Sessão de implementação"
+    assert second.json()["project_name"] == "Projeto ACC"
     assert second.json()["usage"]["input_tokens"] == 1500
-    assert second.json()["usage"]["cache_read_tokens"] is None
+    assert second.json()["usage"]["cache_read_tokens"] == 500
 
 
 def test_same_external_id_can_exist_for_different_providers():
