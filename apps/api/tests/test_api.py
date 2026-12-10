@@ -322,3 +322,37 @@ def test_executor_task_requires_approval_before_claiming():
     )
     assert result.status_code == 200
     assert result.json()["status"] == "completed"
+
+def test_executor_task_can_be_cancelled_before_execution():
+    created = client.post(
+        "/api/v1/tasks",
+        headers=HEADERS,
+        json={"action": "open_notepad", "requested_by": "test"},
+    )
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+
+    cancelled = client.post(f"/api/v1/tasks/{task_id}/cancel", headers=HEADERS)
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+
+    claim = client.get("/api/v1/tasks/next/pc-executor-01", headers=HEADERS)
+    assert claim.status_code == 200
+    assert claim.json()["task"] is None
+
+
+def test_executor_running_task_cannot_be_cancelled():
+    created = client.post(
+        "/api/v1/tasks",
+        headers=HEADERS,
+        json={"action": "open_notepad", "requested_by": "test"},
+    )
+    task_id = created.json()["id"]
+    approved = client.post(f"/api/v1/tasks/{task_id}/approve", headers=HEADERS)
+    assert approved.status_code == 200
+    claimed = client.get("/api/v1/tasks/next/pc-executor-01", headers=HEADERS)
+    assert claimed.json()["task"]["status"] == "running"
+
+    cancelled = client.post(f"/api/v1/tasks/{task_id}/cancel", headers=HEADERS)
+    assert cancelled.status_code == 409
+    assert client.get("/api/v1/tasks", headers=HEADERS).status_code == 200
