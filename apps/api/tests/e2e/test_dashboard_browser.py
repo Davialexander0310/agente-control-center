@@ -94,7 +94,6 @@ def test_dashboard_login_navigation_and_logout(acc_server):
             expect(page.locator("#appShell")).to_be_visible()
             expect(page.locator("#topbarTitle")).to_have_text("INÍCIO")
 
-            page.locator("#menuPullTab").click()
             page.locator("#sidebarNav").get_by_role("button", name="Agentes").click()
             expect(page.locator("#topbarTitle")).to_have_text("AGENTES")
             expect(page.locator("#viewContainer")).to_contain_text("DADOS REAIS")
@@ -103,7 +102,6 @@ def test_dashboard_login_navigation_and_logout(acc_server):
             authenticated_response = page.request.get(f"{acc_server}/api/v1/agents")
             assert authenticated_response.status == 200
 
-            page.locator("#menuPullTab").click()
             page.locator("#sidebarNav").get_by_role("button", name="Sessões").click()
             expect(page.locator("#topbarTitle")).to_have_text("SESSÕES")
             expect(page.locator("#viewContainer")).to_contain_text("Nenhuma sessão recebida ainda")
