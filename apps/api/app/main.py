@@ -313,6 +313,7 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
     return {
         "accepted": True,
         "event_id": event_in.event_id,
+        "session_id": event_in.session_id,
         "approval_id": approval_id,
         "auto_approved": auto_approved,
         "policy_reason": policy_reason,
