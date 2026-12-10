@@ -29,14 +29,47 @@ jobs:
           python -m pip install -r ../../connectors/mcp-gateway/requirements.txt
 
       - name: Compile Python connectors
-        run: python -m compileall -q ../../connectors/python-sdk ../../connectors/pc-executor ../../connectors/mcp-gateway
+        run: python -m compileall -q ../../connectors/python-sdk ../../connectors/pc-executor ../../connectors/mcp-gateway ../../connectors/cursor
 
       - name: Smoke test MCP gateway imports
         env:
           ACC_API_KEY: ci-placeholder-key
         run: python -c "import runpy; runpy.run_path('../../connectors/mcp-gateway/server.py')"
 
+      - name: Run Python SDK tests
+        run: python -m pytest -v ../../connectors/python-sdk/tests
+
+      - name: Run Cursor connector tests
+        run: python -m unittest discover -s ../../connectors/cursor/tests -v
+
       - name: Run pytest suite
         env:
           ACC_API_KEY: test-secret-key-ci
-        run: python -m pytest -v
+        run: python -m pytest -v --ignore=tests/e2e
+
+  test-browser:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install API and browser test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest httpx playwright
+
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: Run dashboard browser tests
+        env:
+          ACC_API_KEY: browser-test-secret-key
+        run: python -m pytest -v tests/e2e

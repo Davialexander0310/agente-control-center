@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      { "command": "python \"$HOME/.cursor/hooks/acc_cursor_hook.py\"", "timeout": 5 }
+    ],
+    "sessionEnd": [
+      { "command": "python \"$HOME/.cursor/hooks/acc_cursor_hook.py\"", "timeout": 5 }
+    ],
+    "postToolUse": [
+      { "command": "python \"$HOME/.cursor/hooks/acc_cursor_hook.py\"", "timeout": 5 }
+    ],
+    "postToolUseFailure": [
+      { "command": "python \"$HOME/.cursor/hooks/acc_cursor_hook.py\"", "timeout": 5 }
+    ],
+    "stop": [
+      { "command": "python \"$HOME/.cursor/hooks/acc_cursor_hook.py\"", "timeout": 5 }
+    ]
+  }
+}

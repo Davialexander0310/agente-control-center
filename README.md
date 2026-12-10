@@ -26,6 +26,8 @@ flowchart LR
 
 ## Recursos atuais
 
+- API comum de sessões em `/api/v1/sessions`, independente do provedor, com atualização idempotente e métricas cumulativas opcionais.
+
 - Recepção de eventos de agentes por REST.
 - Avaliação de risco por severidade, palavras-chave e limites configurados.
 - Registro de agentes, eventos e aprovações em SQLite.
@@ -80,7 +82,7 @@ Na raiz do repositório, execute o script de validação:
 .\validate.ps1
 ```
 
-Ele roda os 21 testes da API e compila os conectores Python. Se Node.js estiver instalado, também verifica a sintaxe do JavaScript da tela Tarefas. As ações que dependem do Windows continuam exigindo teste integrado na máquina.
+Ele roda os testes da API, compila os conectores Python e, se Node.js estiver instalado, verifica a sintaxe dos scripts JavaScript do painel. Na CI do GitHub, testes de navegador com Playwright verificam o login, a navegação, a autenticação das rotas e a tela de sessões. Ações que dependem do Windows ou de um host de IA real continuam exigindo validação nesse ambiente.
 
 Para executar somente os testes da API:
 
@@ -96,6 +98,9 @@ python -m pytest -v
 - [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)
 - [Gateway MCP universal](connectors/mcp-gateway/README.md)
 - [Conectando um agente Python pelo SDK](connectors/python-sdk/README.md)
+- [Direção do produto](docs/PRODUCT_DIRECTION.md)
+- [Roadmap de implementação](docs/ROADMAP.md)
+- [Contrato da API de sessões](docs/SESSION_API.md)
 
 ## Execução supervisionada no Windows
 
@@ -104,3 +109,6 @@ A tela **Tarefas** carrega as ações habilitadas por `GET /api/v1/tasks/actions
 Todas as ações habilitadas nesta versão exigem aprovação humana. O backend valida o identificador e o Executor confere novamente o catálogo antes de chamar um handler local explicitamente permitido. As ações habilitadas são abrir Notepad/Calculadora/navegador em página fixa, consultar informações do sistema/processos/CPU-RAM e salvar uma captura de tela local. A captura é classificada como risco alto e a imagem não é enviada ao servidor.
 
 O Executor não aceita comandos arbitrários, PowerShell, scripts, shell, caminhos ou argumentos enviados pelo painel. Consulte [a documentação do conector](connectors/pc-executor/README.md) para conhecer o fluxo e suas limitações.
+
+
+Veja [`connectors/cursor/README.md`](connectors/cursor/README.md) para instalar a integração opcional com Cursor no Windows.

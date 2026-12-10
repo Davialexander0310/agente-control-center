@@ -37,7 +37,11 @@ if ($Node) {
     Write-Host "Verificando sintaxe do JavaScript do painel..." -ForegroundColor Cyan
     & $Node.Source --check (Join-Path $RepoRoot "apps\web\assets\acc-real-tasks.js")
     if ($LASTEXITCODE -ne 0) {
-        throw "A verificação de sintaxe JavaScript falhou."
+        throw "A verificação de sintaxe JavaScript das tarefas falhou."
+    }
+    & $Node.Source --check (Join-Path $RepoRoot "apps\\web\\assets\\acc-sessions.js")
+    if ($LASTEXITCODE -ne 0) {
+        throw "A verificação de sintaxe JavaScript das sessões falhou."
     }
 }
 else {

@@ -35,6 +35,8 @@ mcp = MCPServer(
     instructions=(
         "Você está conectado ao Agent Control Center (ACC). "
         "Registre sua identidade com acc_register_agent antes de reportar atividade. "
+        "Quando o host fornecer um ID de sessão estável, use acc_report_session para atualizar a sessão; "
+        "não invente tokens nem metadados indisponíveis. "
         "Use acc_request_computer_action para solicitar ações locais; toda ação "
         "precisa de aprovação humana no painel. Nunca tente contornar aprovações."
     ),
@@ -92,6 +94,44 @@ def acc_register_agent(
 
 
 @mcp.tool()
+def acc_report_session(
+    agent_id: str,
+    provider: str,
+    external_session_id: str,
+    status: Literal["active", "idle", "completed", "unknown"] = "unknown",
+    display_name: str | None = None,
+    project_name: str | None = None,
+    model: str | None = None,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    cache_read_tokens: int | None = None,
+    cache_write_tokens: int | None = None,
+) -> dict[str, Any]:
+    """Create or update a session when the host exposes a stable session ID and these metadata."""
+    agent_name = _registered.get(agent_id)
+    if not agent_name:
+        raise ValueError("Registre o agente primeiro com acc_register_agent.")
+    usage_values = {
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "cache_read_tokens": cache_read_tokens,
+        "cache_write_tokens": cache_write_tokens,
+    }
+    usage = {key: value for key, value in usage_values.items() if value is not None}
+    return client.report_session(
+        provider=provider,
+        external_session_id=external_session_id,
+        agent_id=agent_id,
+        agent_name=agent_name,
+        status=status,
+        display_name=display_name,
+        project_name=project_name,
+        model=model,
+        usage=usage or None,
+    )
+
+
+@mcp.tool()
 def acc_report_event(
     agent_id: str,
     event_type: Literal["task.started", "task.completed", "error.raised"],
@@ -99,8 +139,9 @@ def acc_report_event(
     severity: Literal["info", "warning", "high", "critical"] = "info",
     description: str | None = None,
     payload: dict[str, Any] | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
-    """Send a task-started, task-completed, or error event to the ACC timeline."""
+    """Send a task event to the ACC timeline and optionally link it to a reported session."""
     agent_name = _registered.get(agent_id)
     if not agent_name:
         raise ValueError("Registre o agente primeiro com acc_register_agent.")
@@ -112,6 +153,7 @@ def acc_report_event(
         severity=severity,
         description=description,
         payload=payload or {},
+        session_id=session_id,
     )
 
 
