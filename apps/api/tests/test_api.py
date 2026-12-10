@@ -125,6 +125,9 @@ def test_private_routes_require_authentication():
     assert client.get("/api/v1/policies").status_code == 401
     assert client.put("/api/v1/policies", json={}).status_code == 401
     assert client.post("/api/v1/agents/unknown/resolve").status_code == 401
+    assert client.get("/api/v1/tasks").status_code == 401
+    assert client.get("/api/v1/tasks/actions").status_code == 401
+    assert client.post("/api/v1/tasks/unknown/cancel").status_code == 401
 
 
 def test_browser_session_authenticates_private_routes():
@@ -356,3 +359,25 @@ def test_executor_running_task_cannot_be_cancelled():
     cancelled = client.post(f"/api/v1/tasks/{task_id}/cancel", headers=HEADERS)
     assert cancelled.status_code == 409
     assert client.get("/api/v1/tasks", headers=HEADERS).status_code == 200
+
+
+def test_task_creation_registers_executor_agent_when_missing():
+    from app import models
+
+    db = TestingSessionLocal()
+    db.query(models.Agent).filter(models.Agent.id == "pc-executor-01").delete()
+    db.commit()
+    db.close()
+
+    response = client.post(
+        "/api/v1/tasks",
+        headers=HEADERS,
+        json={"action": "get_system_info", "requested_by": "test"},
+    )
+    assert response.status_code == 201
+
+    db = TestingSessionLocal()
+    executor = db.query(models.Agent).filter(models.Agent.id == "pc-executor-01").first()
+    assert executor is not None
+    assert executor.name == "ACC Windows Executor"
+    db.close()
