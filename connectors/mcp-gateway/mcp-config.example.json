@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "agent-control-center": {
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\CAMINHO\\agente-control-center\\connectors\\mcp-gateway\\start.ps1"
+      ]
+    }
+  }
+}

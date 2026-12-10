@@ -53,19 +53,24 @@ class ACCClient:
             },
         )
 
-    def heartbeat(self, agent_id: str, agent_name: str) -> dict:
-        """Send one presence heartbeat to the ACC Core."""
-        return self._request(
-            "POST",
-            "/api/v1/agents/heartbeat",
-            {"agent_id": agent_id, "agent_name": agent_name},
-        )
+    def heartbeat(
+        self,
+        agent_id: str,
+        agent_name: str,
+        capabilities: list[str] | None = None,
+    ) -> dict:
+        """Send presence and optional dynamically discovered capabilities to ACC."""
+        body = {"agent_id": agent_id, "agent_name": agent_name}
+        if capabilities is not None:
+            body["capabilities"] = capabilities[:40]
+        return self._request("POST", "/api/v1/agents/heartbeat", body)
 
     def start_heartbeat(
         self,
         agent_id: str,
         agent_name: str,
         interval: float = 30.0,
+        capabilities: list[str] | None = None,
     ) -> None:
         """Send heartbeats in the background until stop_heartbeat is called."""
         if interval < 5:
@@ -81,7 +86,7 @@ class ACCClient:
         def run() -> None:
             while not stop_event.is_set():
                 try:
-                    self.heartbeat(agent_id, agent_name)
+                    self.heartbeat(agent_id, agent_name, capabilities=capabilities)
                 except Exception:
                     logger.exception("Falha ao enviar heartbeat do agente %s", agent_id)
                 if stop_event.wait(interval):
@@ -107,6 +112,38 @@ class ACCClient:
             thread.join(timeout=2)
         self._heartbeat_threads.pop(agent_id, None)
         return True
+
+    def create_task(self, action: str, requested_by: str = "ACC") -> dict:
+        """Create a task that must be approved in the ACC before execution."""
+        return self._request(
+            "POST",
+            "/api/v1/tasks",
+            {"action": action, "requested_by": requested_by},
+        )
+
+    def claim_next_task(self, agent_id: str) -> dict:
+        """Claim the next approved task assigned to this agent."""
+        return self._request("GET", f"/api/v1/tasks/next/{agent_id}")
+
+    def submit_task_result(
+        self,
+        task_id: str,
+        agent_id: str,
+        status: str,
+        output: str = "",
+        error: str | None = None,
+    ) -> dict:
+        """Send an execution result back to the ACC."""
+        return self._request(
+            "POST",
+            f"/api/v1/tasks/{task_id}/result",
+            {
+                "agent_id": agent_id,
+                "status": status,
+                "output": output,
+                "error": error,
+            },
+        )
 
     def request_approval(
         self,

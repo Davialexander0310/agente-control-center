@@ -6,18 +6,22 @@
 
 Núcleo local de governança Human-in-the-Loop para supervisionar agentes de IA. O ACC recebe eventos, aplica políticas, registra solicitações de aprovação e apresenta alertas em uma interface web que também pode ser aberta em um celular.
 
-> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes básicos, políticas, aprovações e WebSocket. Existe um conector inicial do Windows Executor que mantém a presença via heartbeat; execução de ações locais, automações completas, tarefas próprias e pareamento PhoneBox ainda estão em desenvolvimento.
+> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes, políticas, aprovações, WebSocket e uma fila supervisionada de tarefas para o Windows Executor. O catálogo central oferece sete ações locais no Windows, todas com aprovação humana obrigatória. O gateway MCP já oferece uma integração única e independente de provedor para hosts compatíveis; coordenação multiagente e pareamento PhoneBox continuam em desenvolvimento.
 
 ## Arquitetura atual
 
 ```mermaid
 flowchart LR
-    A[Agentes e integrações] -->|POST /api/v1/events + X-API-Key| B[API FastAPI]
+    A[Hosts de IA compatíveis com MCP] -->|Ferramentas via MCP stdio| M[ACC MCP Gateway]
+    M -->|Eventos, heartbeat e aprovações| B[API FastAPI]
+    A2[Agentes com SDK ou HTTP] -->|Eventos e heartbeat| B
     B --> C[Motor de políticas]
-    C --> D[SQLite: agentes, eventos e aprovações]
+    C --> D[SQLite: agentes, eventos, aprovações e tarefas]
     B --> E[WebSocket autenticado]
     E --> F[Interface web]
-    F -->|Aprovar / rejeitar| B
+    F -->|Criar / aprovar / rejeitar tarefa| B
+    B -->|Fila de tarefas aprovadas| G[Windows Executor]
+    G -->|Resultado e heartbeat| B
 ```
 
 ## Recursos atuais
@@ -27,8 +31,11 @@ flowchart LR
 - Registro de agentes, eventos e aprovações em SQLite.
 - Decisão humana de aprovações.
 - Atualizações de estado por WebSocket.
-- SDK Python para enviar eventos, aguardar decisões e manter heartbeat.
-- Conector inicial do Windows Executor para registrar presença do processo local no ACC (sem executar comandos nesta versão).
+- Gateway MCP universal para hosts de IA compatíveis, com descoberta automática de ferramentas e registro de capacidades dos agentes.
+- SDK Python opcional para agentes que precisam de integração embutida no próprio código.
+- Presença do Windows Executor por heartbeat.
+- Fila persistente de tarefas com aprovação humana, execução e registro de resultados.
+- Catálogo central de ações do Executor, consultado pela interface e validado pelo backend e pelo processo local.
 - Interface web com alertas, histórico e controle por voz quando o navegador oferece suporte.
 
 ## Segurança e acesso
@@ -49,10 +56,36 @@ Não publique a chave nem a coloque no JavaScript. HTTP não protege o tráfego 
 3. Abra o endereço local exibido pelo inicializador e informe a chave na tela de login.
 4. Configure a variável de ambiente `ACC_API_KEY` nos agentes que serão conectados.
 
-## Testes
+Para iniciar o Windows Executor, abra outro PowerShell na raiz e execute:
 
 ```powershell
-cd apps\\api
+.\connectors\pc-executor\start.ps1
+```
+
+### Conectar um host de IA pelo MCP
+
+Instale o gateway uma vez:
+
+```powershell
+.\connectors\mcp-gateway\install.ps1
+```
+
+Depois, adicione o comando `connectors/mcp-gateway/start.ps1` à configuração MCP do seu host de IA, usando o exemplo em `connectors/mcp-gateway/mcp-config.example.json`. O gateway lê a chave local de `apps/api/.env`; não é necessário colocar a chave no arquivo de configuração. Consulte o [guia do gateway MCP](connectors/mcp-gateway/README.md).
+
+## Validação local
+
+Na raiz do repositório, execute o script de validação:
+
+```powershell
+.\validate.ps1
+```
+
+Ele roda os 21 testes da API e compila os conectores Python. Se Node.js estiver instalado, também verifica a sintaxe do JavaScript da tela Tarefas. As ações que dependem do Windows continuam exigindo teste integrado na máquina.
+
+Para executar somente os testes da API:
+
+```powershell
+cd apps\api
 python -m pytest -v
 ```
 
@@ -60,3 +93,14 @@ python -m pytest -v
 
 - [Auditoria de integração da nova interface](docs/ACC_UI_BACKEND_AUDIT.md)
 - [Documentação da API](apps/api/README.md)
+- [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)
+- [Gateway MCP universal](connectors/mcp-gateway/README.md)
+- [Conectando um agente Python pelo SDK](connectors/python-sdk/README.md)
+
+## Execução supervisionada no Windows
+
+A tela **Tarefas** carrega as ações habilitadas por `GET /api/v1/tasks/actions`, lista o histórico recente e permite solicitar, aprovar, rejeitar e cancelar tarefas antes de sua execução. Cada ação possui identificador, título, descrição, categoria, plataformas suportadas, risco e requisito de aprovação.
+
+Todas as ações habilitadas nesta versão exigem aprovação humana. O backend valida o identificador e o Executor confere novamente o catálogo antes de chamar um handler local explicitamente permitido. As ações habilitadas são abrir Notepad/Calculadora/navegador em página fixa, consultar informações do sistema/processos/CPU-RAM e salvar uma captura de tela local. A captura é classificada como risco alto e a imagem não é enviada ao servidor.
+
+O Executor não aceita comandos arbitrários, PowerShell, scripts, shell, caminhos ou argumentos enviados pelo painel. Consulte [a documentação do conector](connectors/pc-executor/README.md) para conhecer o fluxo e suas limitações.

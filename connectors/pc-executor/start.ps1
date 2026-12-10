@@ -27,8 +27,12 @@ if (-not $env:ACC_API_BASE_URL) {
     $env:ACC_API_BASE_URL = "http://127.0.0.1:8000"
 }
 
-$Python = if (Test-Path (Join-Path $RepoRoot "apps\api\.venv\Scripts\python.exe")) {
-    Join-Path $RepoRoot "apps\api\.venv\Scripts\python.exe"
+$RootPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+$ApiPython = Join-Path $RepoRoot "apps\api\.venv\Scripts\python.exe"
+$Python = if (Test-Path $RootPython) {
+    $RootPython
+} elseif (Test-Path $ApiPython) {
+    $ApiPython
 } else {
     "python"
 }
@@ -37,7 +41,7 @@ Write-Host ""
 Write-Host "=== ACC WINDOWS EXECUTOR ===" -ForegroundColor Cyan
 Write-Host "Agente : pc-executor-01"
 Write-Host "Core   : $env:ACC_API_BASE_URL"
-Write-Host "Modo   : somente presença/heartbeat (sem executar comandos)" -ForegroundColor Yellow
+Write-Host "Modo   : catálogo de ações fixas com aprovação humana" -ForegroundColor Green
 Write-Host "============================" -ForegroundColor Cyan
 Write-Host ""
 

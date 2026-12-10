@@ -125,6 +125,9 @@ def test_private_routes_require_authentication():
     assert client.get("/api/v1/policies").status_code == 401
     assert client.put("/api/v1/policies", json={}).status_code == 401
     assert client.post("/api/v1/agents/unknown/resolve").status_code == 401
+    assert client.get("/api/v1/tasks").status_code == 401
+    assert client.get("/api/v1/tasks/actions").status_code == 401
+    assert client.post("/api/v1/tasks/unknown/cancel").status_code == 401
 
 
 def test_browser_session_authenticates_private_routes():
@@ -148,6 +151,7 @@ def test_browser_session_rejects_cross_origin_mutation():
         json={"require_human_on_unknown": True},
     )
     assert response.status_code == 403
+
 
 def test_agent_presence_uses_heartbeat_age():
     from datetime import datetime, timedelta, timezone
@@ -228,3 +232,180 @@ def test_agent_heartbeat_requires_authentication():
         json={"agent_id": "no-auth-agent", "agent_name": "Sem Autenticacao"},
     )
     assert response.status_code == 401
+
+
+def test_executor_action_catalog_requires_authentication():
+    assert client.get("/api/v1/tasks/actions").status_code == 401
+
+
+def test_executor_action_catalog_lists_only_enabled_actions():
+    response = client.get("/api/v1/tasks/actions", headers=HEADERS)
+    assert response.status_code == 200
+    actions = response.json()
+    assert [action["id"] for action in actions] == [
+        "open_notepad",
+        "open_calculator",
+        "open_browser",
+        "get_system_info",
+        "get_running_processes",
+        "get_resource_usage",
+        "capture_screen",
+    ]
+    assert all(action["requires_approval"] is True for action in actions)
+    assert all(action["platforms"] == ["windows"] for action in actions)
+    process_action = next(action for action in actions if action["id"] == "get_running_processes")
+    assert process_action["risk"] == "medium"
+    resource_action = next(action for action in actions if action["id"] == "get_resource_usage")
+    assert resource_action["risk"] == "medium"
+    screen_action = next(action for action in actions if action["id"] == "capture_screen")
+    assert screen_action["risk"] == "high"
+    assert screen_action["requires_approval"] is True
+
+
+def test_executor_rejects_actions_not_in_catalog():
+    response = client.post(
+        "/api/v1/tasks",
+        headers=HEADERS,
+        json={"action": "run_arbitrary_command", "requested_by": "test"},
+    )
+    assert response.status_code == 422
+
+
+def test_executor_task_requires_approval_before_claiming():
+    from app import models
+
+    db = TestingSessionLocal()
+    if not db.query(models.Agent).filter(models.Agent.id == "pc-executor-01").first():
+        db.add(models.Agent(
+            id="pc-executor-01",
+            name="ACC Windows Executor",
+            status="online",
+        ))
+        db.commit()
+    db.close()
+
+    created = client.post(
+        "/api/v1/tasks",
+        headers=HEADERS,
+        json={"action": "open_notepad", "requested_by": "test"},
+    )
+    assert created.status_code == 201
+    task = created.json()
+    assert task["status"] == "pending_approval"
+
+    before_approval = client.get(
+        "/api/v1/tasks/next/pc-executor-01",
+        headers=HEADERS,
+    )
+    assert before_approval.status_code == 200
+    assert before_approval.json()["task"] is None
+
+    approved = client.post(
+        f"/api/v1/tasks/{task['id']}/approve",
+        headers=HEADERS,
+    )
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "queued"
+
+    claimed = client.get(
+        "/api/v1/tasks/next/pc-executor-01",
+        headers=HEADERS,
+    )
+    assert claimed.status_code == 200
+    assert claimed.json()["task"]["status"] == "running"
+
+    result = client.post(
+        f"/api/v1/tasks/{task['id']}/result",
+        headers=HEADERS,
+        json={
+            "agent_id": "pc-executor-01",
+            "status": "completed",
+            "output": "Teste de fluxo concluído.",
+        },
+    )
+    assert result.status_code == 200
+    assert result.json()["status"] == "completed"
+
+def test_executor_task_can_be_cancelled_before_execution():
+    created = client.post(
+        "/api/v1/tasks",
+        headers=HEADERS,
+        json={"action": "open_notepad", "requested_by": "test"},
+    )
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+
+    cancelled = client.post(f"/api/v1/tasks/{task_id}/cancel", headers=HEADERS)
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+
+    claim = client.get("/api/v1/tasks/next/pc-executor-01", headers=HEADERS)
+    assert claim.status_code == 200
+    assert claim.json()["task"] is None
+
+
+def test_executor_running_task_cannot_be_cancelled():
+    created = client.post(
+        "/api/v1/tasks",
+        headers=HEADERS,
+        json={"action": "open_notepad", "requested_by": "test"},
+    )
+    task_id = created.json()["id"]
+    approved = client.post(f"/api/v1/tasks/{task_id}/approve", headers=HEADERS)
+    assert approved.status_code == 200
+    claimed = client.get("/api/v1/tasks/next/pc-executor-01", headers=HEADERS)
+    assert claimed.json()["task"]["status"] == "running"
+
+    cancelled = client.post(f"/api/v1/tasks/{task_id}/cancel", headers=HEADERS)
+    assert cancelled.status_code == 409
+    assert client.get("/api/v1/tasks", headers=HEADERS).status_code == 200
+
+
+def test_task_creation_registers_executor_agent_when_missing():
+    from app import models
+
+    db = TestingSessionLocal()
+    db.query(models.Agent).filter(models.Agent.id == "pc-executor-01").delete()
+    db.commit()
+    db.close()
+
+    response = client.post(
+        "/api/v1/tasks",
+        headers=HEADERS,
+        json={"action": "get_system_info", "requested_by": "test"},
+    )
+    assert response.status_code == 201
+
+    db = TestingSessionLocal()
+    executor = db.query(models.Agent).filter(models.Agent.id == "pc-executor-01").first()
+    assert executor is not None
+    assert executor.name == "ACC Windows Executor"
+    db.close()
+
+def test_agent_heartbeat_persists_dynamic_capabilities():
+    agent_id = "mcp-capability-agent"
+    first = client.post(
+        "/api/v1/agents/heartbeat",
+        headers=HEADERS,
+        json={
+            "agent_id": agent_id,
+            "agent_name": "Agente MCP",
+            "capabilities": ["research", "summarization", "python"],
+        },
+    )
+    assert first.status_code == 200
+
+    listed = client.get("/api/v1/agents", headers=HEADERS)
+    agent = next(item for item in listed.json() if item["id"] == agent_id)
+    assert agent["capabilities"] == ["research", "summarization", "python"]
+
+    refreshed = client.post(
+        "/api/v1/agents/heartbeat",
+        headers=HEADERS,
+        json={"agent_id": agent_id, "agent_name": "Agente MCP atualizado"},
+    )
+    assert refreshed.status_code == 200
+
+    listed = client.get("/api/v1/agents", headers=HEADERS)
+    agent = next(item for item in listed.json() if item["id"] == agent_id)
+    assert agent["capabilities"] == ["research", "summarization", "python"]
