@@ -12,7 +12,9 @@ Núcleo local de governança Human-in-the-Loop para supervisionar agentes de IA.
 
 ```mermaid
 flowchart LR
-    A[Hosts de IA compatíveis com MCP] -->|Ferramentas via MCP stdio| M[ACC MCP Gateway]\n    M -->|Eventos, heartbeat e aprovações| B[API FastAPI]\n    A2[Agentes com SDK ou HTTP] -->|Eventos e heartbeat| B
+    A[Hosts de IA compatíveis com MCP] -->|Ferramentas via MCP stdio| M[ACC MCP Gateway]
+    M -->|Eventos, heartbeat e aprovações| B[API FastAPI]
+    A2[Agentes com SDK ou HTTP] -->|Eventos e heartbeat| B
     B --> C[Motor de políticas]
     C --> D[SQLite: agentes, eventos, aprovações e tarefas]
     B --> E[WebSocket autenticado]
@@ -29,7 +31,8 @@ flowchart LR
 - Registro de agentes, eventos e aprovações em SQLite.
 - Decisão humana de aprovações.
 - Atualizações de estado por WebSocket.
-- Gateway MCP universal para hosts de IA compatíveis, com descoberta automática de ferramentas.\n- SDK Python opcional para agentes que precisam de integração embutida no próprio código.
+- Gateway MCP universal para hosts de IA compatíveis, com descoberta automática de ferramentas.
+- SDK Python opcional para agentes que precisam de integração embutida no próprio código.
 - Presença do Windows Executor por heartbeat.
 - Fila persistente de tarefas com aprovação humana, execução e registro de resultados.
 - Catálogo central de ações do Executor, consultado pela interface e validado pelo backend e pelo processo local.
@@ -59,6 +62,16 @@ Para iniciar o Windows Executor, abra outro PowerShell na raiz e execute:
 .\connectors\pc-executor\start.ps1
 ```
 
+### Conectar um host de IA pelo MCP
+
+Instale o gateway uma vez:
+
+```powershell
+.\connectors\mcp-gateway\install.ps1
+```
+
+Depois, adicione o comando `connectors/mcp-gateway/start.ps1` à configuração MCP do seu host de IA, usando o exemplo em `connectors/mcp-gateway/mcp-config.example.json`. O gateway lê a chave local de `apps/api/.env`; não é necessário colocar a chave no arquivo de configuração. Consulte o [guia do gateway MCP](connectors/mcp-gateway/README.md).
+
 ## Validação local
 
 Na raiz do repositório, execute o script de validação:
@@ -81,7 +94,8 @@ python -m pytest -v
 - [Auditoria de integração da nova interface](docs/ACC_UI_BACKEND_AUDIT.md)
 - [Documentação da API](apps/api/README.md)
 - [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)
-- [Gateway MCP universal](connectors/mcp-gateway/README.md)\n- [Conectando um agente Python pelo SDK](connectors/python-sdk/README.md)
+- [Gateway MCP universal](connectors/mcp-gateway/README.md)
+- [Conectando um agente Python pelo SDK](connectors/python-sdk/README.md)
 
 ## Execução supervisionada no Windows
 
