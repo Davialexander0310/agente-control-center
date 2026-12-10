@@ -35,3 +35,4 @@ class SessionLogin(BaseModel):
 class AgentHeartbeat(BaseModel):
     agent_id: str = Field(..., min_length=1, max_length=128)
     agent_name: str = Field(..., min_length=1, max_length=200)
+    capabilities: list[str] | None = Field(default=None, max_length=40)
