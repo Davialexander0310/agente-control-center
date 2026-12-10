@@ -84,7 +84,7 @@ class CursorHookTests(unittest.TestCase):
         with patch("acc_cursor_hook.sys.stdin", io.StringIO("{invalid")):
             with patch("acc_cursor_hook.sys.stdout", output):
                 self.assertEqual(main(), 0)
-        self.assertEqual(output.getvalue(), "{}\\n")
+        self.assertEqual(output.getvalue(), "{}\n")
 
     def test_session_start_reports_lifecycle_event(self):
         calls = []
