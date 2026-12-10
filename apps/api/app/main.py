@@ -27,9 +27,11 @@ def ensure_agent_heartbeat_column() -> None:
     if "agents" not in inspector.get_table_names():
         return
     columns = {column["name"] for column in inspector.get_columns("agents")}
-    if "last_heartbeat" not in columns:
-        with engine.begin() as connection:
+    with engine.begin() as connection:
+        if "last_heartbeat" not in columns:
             connection.execute(text("ALTER TABLE agents ADD COLUMN last_heartbeat DATETIME"))
+        if "capabilities" not in columns:
+            connection.execute(text("ALTER TABLE agents ADD COLUMN capabilities JSON NOT NULL DEFAULT '[]'"))
 
 
 ensure_agent_heartbeat_column()
@@ -307,11 +309,14 @@ async def agent_heartbeat(heartbeat: AgentHeartbeat, db: Session = Depends(get_d
             status="online",
             last_seen=None,
             last_heartbeat=now,
+            capabilities=heartbeat.capabilities or [],
         )
         db.add(agent)
     else:
         agent.name = heartbeat.agent_name
         agent.last_heartbeat = now
+        if heartbeat.capabilities is not None:
+            agent.capabilities = heartbeat.capabilities[:40]
 
     db.commit()
     await manager.broadcast({
@@ -338,6 +343,7 @@ def list_agents(db: Session = Depends(get_db)) -> list[dict]:
             "presence": calculate_agent_presence(a.last_heartbeat),
             "last_seen": a.last_seen.isoformat() if a.last_seen else None,
             "last_heartbeat": a.last_heartbeat.isoformat() if a.last_heartbeat else None,
+            "capabilities": a.capabilities or [],
         }
         for a in agents
     ]
