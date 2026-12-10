@@ -41,6 +41,28 @@ acc.emit(
 )
 ```
 
+Eventos podem ser associados explicitamente a uma sessão existente passando o ID interno retornado por `report_session`:
+
+```python
+session = acc.report_session(
+    provider="custom-agent",
+    external_session_id="session-123",
+    agent_id=AGENT_ID,
+    agent_name=AGENT_NAME,
+    status="active",
+)
+
+acc.emit(
+    agent_id=AGENT_ID,
+    agent_name=AGENT_NAME,
+    event_type="task.started",
+    title="Iniciou implementação",
+    session_id=session["id"],
+)
+```
+
+O vínculo é opcional e validado pelo Core para impedir que um agente associe eventos à sessão de outro agente.
+
 ## Reportar sessões
 
 O SDK oferece `report_session` para criar ou atualizar uma sessão no contrato comum do ACC. A combinação de provedor e identificador externo é idempotente.
