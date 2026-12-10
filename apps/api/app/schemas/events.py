@@ -9,6 +9,7 @@ EventType = Literal[
     "approval.required",
     "error.raised",
     "agent.heartbeat",
+    "session.started",
     "session.ended",
     "tool.completed",
     "tool.failed",
