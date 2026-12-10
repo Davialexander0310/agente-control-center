@@ -70,7 +70,8 @@ python -m pytest -v
 
 - [Auditoria de integração da nova interface](docs/ACC_UI_BACKEND_AUDIT.md)
 - [Documentação da API](apps/api/README.md)
-- [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)\n- [Conectando um agente Python ao ACC](connectors/python-sdk/README.md)
+- [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)
+- [Conectando um agente Python ao ACC](connectors/python-sdk/README.md)
 
 ## Execução supervisionada no Windows
 
