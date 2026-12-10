@@ -3123,8 +3123,10 @@ function renderAgentes() {
 
   const q = STATE.agentSearch.toLowerCase();
   const filtered = REAL_AGENTS.filter(agent => {
+    const capabilityText = Array.isArray(agent.capabilities) ? agent.capabilities.join(' ') : '';
     const matchesSearch = String(agent.name || '').toLowerCase().includes(q)
-      || String(agent.id || '').toLowerCase().includes(q);
+      || String(agent.id || '').toLowerCase().includes(q)
+      || capabilityText.toLowerCase().includes(q);
     const matchesStatus = STATE.agentFilter === 'todos'
       || (STATE.agentFilter === 'online' && agent.presence === 'online')
       || (STATE.agentFilter === 'inactive' && agent.presence === 'inactive')
@@ -3209,6 +3211,14 @@ function renderAgentes() {
               <div class="kv-cell"><div class="kv-label">Presença estimada</div><div class="kv-val">${({online:"Online",inactive:"Inativo",offline:"Offline",unknown:"Sem sinal"}[selected.presence] || "Desconhecida")}</div></div>
               <div class="kv-cell"><div class="kv-label">Último heartbeat</div><div class="kv-val">${escapeHtml(formatAgentSeen(selected.last_heartbeat))}</div></div>
               <div class="kv-cell"><div class="kv-label">Última atividade (evento)</div><div class="kv-val">${escapeHtml(formatAgentSeen(selected.last_seen))}</div></div>
+            </div>
+            <div style="margin:16px 0;">
+              <div class="mono text-3" style="font-size:10px;margin-bottom:8px;">CAPACIDADES ANUNCIADAS PELO AGENTE</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                ${Array.isArray(selected.capabilities) && selected.capabilities.length
+                  ? selected.capabilities.map(capability => '<span class="tag">' + escapeHtml(String(capability)) + '</span>').join('')
+                  : '<span class="text-2">Nenhuma capacidade anunciada.</span>'}
+              </div>
             </div>
             <div class="sim-notice"><span class="status-dot accent"></span><span>Presença baseada exclusivamente no heartbeat: até 90 s = online; de 90 a 180 s = inativo; acima de 180 s = offline. Sem heartbeat = sem sinal. A última atividade de tarefa é exibida separadamente e não mantém o agente online.</span></div>
           ` : ''}
