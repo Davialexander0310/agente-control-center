@@ -58,8 +58,18 @@ def acc_register_agent(
     if len(agent_id) > 128 or len(agent_name) > 200:
         raise ValueError("Identificador ou nome excede o limite permitido.")
 
-    client.heartbeat(agent_id, agent_name)
-    client.start_heartbeat(agent_id, agent_name, interval=30)
+    capability_names = [
+        item.strip()[:80]
+        for item in (capabilities or [])
+        if isinstance(item, str) and item.strip()
+    ][:40]
+    client.heartbeat(agent_id, agent_name, capabilities=capability_names)
+    client.start_heartbeat(
+        agent_id,
+        agent_name,
+        interval=30,
+        capabilities=capability_names,
+    )
     client.emit(
         agent_id=agent_id,
         agent_name=agent_name,
@@ -68,7 +78,7 @@ def acc_register_agent(
         severity="info",
         payload={
             "integration": "MCP",
-            "capabilities": (capabilities or [])[:40],
+            "capabilities": capability_names,
         },
     )
     _registered[agent_id] = agent_name
