@@ -54,6 +54,38 @@ class CursorHookTests(unittest.TestCase):
         self.assertNotIn("do-not-send-this", json.dumps(event))
         self.assertEqual(read_state()["sessions"]["cursor-conversation-123"], "internal-session-id")
 
+    def test_failure_event_excludes_error_details(self):
+        calls = []
+
+        def fake_request(method, path, body=None):
+            calls.append((method, path, body))
+            if path == "/api/v1/sessions":
+                return {"id": "internal-session-id"}
+            return {}
+
+        payload = {
+            "hook_event_name": "postToolUseFailure",
+            "conversation_id": "cursor-conversation-failure",
+            "tool_name": "Shell",
+            "failure_type": "timeout",
+            "error_message": "private command output",
+        }
+        with patch("acc_cursor_hook.request", side_effect=fake_request):
+            handle(payload)
+
+        event = next(body for _, path, body in calls if path == "/api/v1/events")
+        self.assertEqual(event["event_type"], "tool.failed")
+        self.assertEqual(event["payload"]["failure_type"], "timeout")
+        self.assertNotIn("private command output", json.dumps(event))
+
+    def test_hook_always_returns_valid_json_on_invalid_input(self):
+        from acc_cursor_hook import main
+        output = io.StringIO()
+        with patch("acc_cursor_hook.sys.stdin", io.StringIO("{invalid")):
+            with patch("acc_cursor_hook.sys.stdout", output):
+                self.assertEqual(main(), 0)
+        self.assertEqual(output.getvalue(), "{}\\n")
+
     def test_session_start_reports_lifecycle_event(self):
         calls = []
 
