@@ -13,6 +13,11 @@ if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
     throw "Python não foi encontrado no PATH. Instale/adicione Python ao PATH e execute novamente."
 }
 
+$secureKey = Read-Host "Cole a chave de acesso do ACC (ela será salva nas variáveis do usuário do Windows)" -AsSecureString
+if ($secureKey.Length -lt 16) {
+    throw "A chave parece curta demais. Nenhuma configuração foi alterada."
+}
+
 New-Item -ItemType Directory -Force -Path $HooksDir | Out-Null
 Copy-Item -LiteralPath $HookSource -Destination $HookTarget -Force
 
@@ -47,12 +52,8 @@ foreach ($event in $events) {
     $config.hooks | Add-Member -NotePropertyName $event -NotePropertyValue @($items) -Force
 }
 
-$config | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $ConfigPath -Encoding UTF8
+[System.IO.File]::WriteAllText($ConfigPath, ($config | ConvertTo-Json -Depth 30), [System.Text.UTF8Encoding]::new($false))
 
-$secureKey = Read-Host "Cole a chave de acesso do ACC (ela será salva nas variáveis do usuário do Windows)" -AsSecureString
-if ($secureKey.Length -lt 16) {
-    throw "A chave parece curta demais. O arquivo de hooks foi instalado, mas a variável ACC_API_KEY não foi alterada."
-}
 $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
 try {
     $plainKey = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
