@@ -54,3 +54,27 @@ def test_report_session_omits_usage_when_not_available(monkeypatch):
     )
 
     assert "usage" not in captured["body"]
+
+
+
+def test_emit_can_link_an_event_to_a_session(monkeypatch):
+    client = ACCClient(base_url="http://127.0.0.1:8000", api_key="test-key")
+    captured = {}
+
+    def fake_request(method, path, body=None):
+        captured.update(method=method, path=path, body=body)
+        return {"accepted": True}
+
+    monkeypatch.setattr(client, "_request", fake_request)
+    result = client.emit(
+        agent_id="agent-01",
+        agent_name="Agente de teste",
+        event_type="task.started",
+        title="Iniciou tarefa",
+        session_id="session-123",
+    )
+
+    assert result == {"accepted": True}
+    assert captured["method"] == "POST"
+    assert captured["path"] == "/api/v1/events"
+    assert captured["body"]["session_id"] == "session-123"
