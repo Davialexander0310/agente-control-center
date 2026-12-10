@@ -27,7 +27,7 @@ finally {
 }
 
 Write-Host "Verificando sintaxe dos conectores Python..." -ForegroundColor Cyan
-& $Python -m compileall -q (Join-Path $RepoRoot "connectors\python-sdk") (Join-Path $RepoRoot "connectors\pc-executor")
+& $Python -m compileall -q (Join-Path $RepoRoot "connectors\python-sdk") (Join-Path $RepoRoot "connectors\pc-executor") (Join-Path $RepoRoot "connectors\mcp-gateway")
 if ($LASTEXITCODE -ne 0) {
     throw "A compilação de sintaxe dos conectores falhou."
 }
