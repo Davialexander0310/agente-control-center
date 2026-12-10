@@ -118,12 +118,19 @@ def test_dashboard_login_navigation_and_logout(acc_server):
                 "last_activity_at": "2026-12-09T10:05:00Z",
                 "usage": {"input_tokens": 100, "output_tokens": 25}
             }
-            created_session = page.request.post(
-                f"{acc_server}/api/v1/sessions",
-                data=json.dumps(session_payload),
-                headers={"Content-Type": "application/json"}
+            created_session = page.evaluate(
+                """async (payload) => {
+                    const response = await fetch("/api/v1/sessions", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify(payload)
+                    });
+                    return {status: response.status, body: await response.json()};
+                }""",
+                session_payload,
             )
-            assert created_session.status == 200
+            assert created_session["status"] == 200
             page.locator("[data-acc-session-refresh]").click()
             expect(page.locator("#viewContainer")).to_contain_text("Sessão E2E")
             expect(page.locator("#viewContainer")).to_contain_text("Projeto E2E")
