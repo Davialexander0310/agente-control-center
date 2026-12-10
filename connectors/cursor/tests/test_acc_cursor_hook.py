@@ -2,7 +2,11 @@ import io
 import json
 import tempfile
 import unittest
+import sys
+from pathlib import Path
 from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from acc_cursor_hook import handle, read_state
 
