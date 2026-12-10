@@ -9,6 +9,9 @@ EventType = Literal[
     "approval.required",
     "error.raised",
     "agent.heartbeat",
+    "session.ended",
+    "tool.completed",
+    "tool.failed",
 ]
 
 SeverityType = Literal["info", "warning", "high", "critical"]
