@@ -79,7 +79,7 @@
       if (create) create.disabled = false;
       if (description) description.textContent = actions[0].description +
         " · Risco: " + actions[0].risk + " · Aprovação humana obrigatória.";
-      select.addEventListener("change", function () {
+      select.onchange = function () {
         const selected = actions.find(function (action) { return action.id === select.value; });
         if (description && selected) {
           description.textContent = selected.description +
