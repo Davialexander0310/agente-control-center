@@ -86,7 +86,7 @@
             " · Risco: " + selected.risk +
             (selected.requires_approval ? " · Aprovação humana obrigatória." : "");
         }
-      });
+      };
     } catch (error) {
       if (select) select.innerHTML = '<option value="">Catálogo indisponível</option>';
       if (create) create.disabled = true;
