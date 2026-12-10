@@ -168,11 +168,11 @@ def main() -> int:
             raise ValueError("Payload do hook precisa ser um objeto JSON.")
         handle(payload)
         # Hook responses must be valid JSON. These hooks are observational.
-        sys.stdout.write("{}\\n")
+        sys.stdout.write("{}\n")
         return 0
     except (OSError, ValueError, RuntimeError, urllib.error.URLError, json.JSONDecodeError) as exc:
         # Fail open: telemetry outages must never block the user's coding session.
-        sys.stderr.write(f"[ACC Cursor hook] {exc}\\n")
+        sys.stderr.write(f"[ACC Cursor hook] {exc}\n")
         sys.stdout.write("{}\\n")
         return 0
 
