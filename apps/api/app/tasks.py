@@ -111,6 +111,28 @@ async def reject_task(task_id: str, db: Session = Depends(get_db)) -> dict:
     return serialize_task(task)
 
 
+@router.post("/{task_id}/cancel")
+async def cancel_task(task_id: str, db: Session = Depends(get_db)) -> dict:
+    """Cancel a task before the Executor claims it; running tasks cannot be interrupted."""
+    task = db.query(models.Task).filter(models.Task.id == task_id).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.status not in ("pending_approval", "queued"):
+        raise HTTPException(
+            status_code=409,
+            detail="A tarefa só pode ser cancelada antes de começar a execução.",
+        )
+    task.status = "cancelled"
+    task.finished_at = datetime.now(timezone.utc)
+    db.commit()
+    await manager.broadcast({
+        "type": "state_updated",
+        "event_type": "task.cancelled",
+        "task_id": task.id,
+    })
+    return serialize_task(task)
+
+
 @router.get("/next/{agent_id}")
 async def claim_next_task(agent_id: str, db: Session = Depends(get_db)) -> dict:
     if agent_id != EXECUTOR_AGENT_ID:
