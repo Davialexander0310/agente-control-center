@@ -109,3 +109,6 @@ A tela **Tarefas** carrega as ações habilitadas por `GET /api/v1/tasks/actions
 Todas as ações habilitadas nesta versão exigem aprovação humana. O backend valida o identificador e o Executor confere novamente o catálogo antes de chamar um handler local explicitamente permitido. As ações habilitadas são abrir Notepad/Calculadora/navegador em página fixa, consultar informações do sistema/processos/CPU-RAM e salvar uma captura de tela local. A captura é classificada como risco alto e a imagem não é enviada ao servidor.
 
 O Executor não aceita comandos arbitrários, PowerShell, scripts, shell, caminhos ou argumentos enviados pelo painel. Consulte [a documentação do conector](connectors/pc-executor/README.md) para conhecer o fluxo e suas limitações.
+
+
+Veja [`connectors/cursor/README.md`](connectors/cursor/README.md) para instalar a integração opcional com Cursor no Windows.
