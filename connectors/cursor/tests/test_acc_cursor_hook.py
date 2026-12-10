@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from acc_cursor_hook import handle, read_state, write_state
+from acc_cursor_hook import handle, read_state
 
 
 class CursorHookTests(unittest.TestCase):
