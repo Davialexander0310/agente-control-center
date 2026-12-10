@@ -1,5 +1,5 @@
 ﻿from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, ForeignKey, JSON, String, Text
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from app.database import Base
 
 class Agent(Base):
@@ -56,3 +56,31 @@ class Task(Base):
     started_at = Column(DateTime, nullable=True)
     finished_at = Column(DateTime, nullable=True)
 
+
+
+class AgentSession(Base):
+    __tablename__ = "agent_sessions"
+    __table_args__ = (
+        UniqueConstraint(
+            "provider",
+            "external_session_id",
+            name="uq_agent_session_provider_external_id",
+        ),
+    )
+
+    id = Column(String, primary_key=True, index=True)
+    provider = Column(String(40), nullable=False, index=True)
+    external_session_id = Column(String(255), nullable=False)
+    agent_id = Column(String, ForeignKey("agents.id"), nullable=False, index=True)
+    agent_name = Column(String(200), nullable=False)
+    display_name = Column(String(160), nullable=True)
+    project_name = Column(String(160), nullable=True)
+    model = Column(String(120), nullable=True)
+    status = Column(String(20), nullable=False, default="unknown", index=True)
+    started_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    last_activity_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+    ended_at = Column(DateTime, nullable=True)
+    input_tokens = Column(Integer, nullable=True)
+    output_tokens = Column(Integer, nullable=True)
+    cache_read_tokens = Column(Integer, nullable=True)
+    cache_write_tokens = Column(Integer, nullable=True)
