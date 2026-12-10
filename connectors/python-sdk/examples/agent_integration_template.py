@@ -72,6 +72,14 @@ def main() -> int:
             severity="high",
             description=str(exc)[:500],
         )
+        acc.report_session(
+            provider="python-sdk-example",
+            external_session_id=SESSION_ID,
+            agent_id=AGENT_ID,
+            agent_name=AGENT_NAME,
+            status="unknown",
+            project_name=PROJECT_NAME,
+        )
         raise
     finally:
         acc.stop_heartbeat(AGENT_ID)
