@@ -59,7 +59,17 @@ Para iniciar o Windows Executor, abra outro PowerShell na raiz e execute:
 .\connectors\pc-executor\start.ps1
 ```
 
-## Testes
+## Validação local
+
+Na raiz do repositório, execute o script de validação:
+
+```powershell
+.\validate.ps1
+```
+
+Ele roda os 20 testes da API e compila os conectores Python. Se Node.js estiver instalado, também verifica a sintaxe do JavaScript da tela Tarefas. As ações que dependem do Windows continuam exigindo teste integrado na máquina.
+
+Para executar somente os testes da API:
 
 ```powershell
 cd apps\api
