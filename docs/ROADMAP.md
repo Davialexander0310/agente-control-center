@@ -18,7 +18,7 @@ Este roadmap acompanha a direção local-first e independente de fornecedor. Os 
 
 ## Próxima etapa
 
-1. **Conector real para um host disponível:** escolher um host que o usuário já utilize e confirmar quais metadados e eventos ele expõe oficialmente. Não exigir instalação de Claude Code.
+1. **Conector Cursor Hooks (primeiro host):** implementado nesta branch com eventos de início/fim de conversa, atividade/falha de ferramenta e instalador Windows que preserva hooks existentes. A validação final ainda depende de executar o instalador e observar uma sessão real no Cursor Desktop.
 2. **Descoberta e atualização de sessões:** automatizar o envio de início, atividade e encerramento usando os mecanismos que o host realmente oferece.
 3. **Auditoria mais completa:** identificar a origem e o nível de confiança de cada evento, sem confundir relatos do agente com observação direta.
 4. **Qualidade e confiança dos dados:** diferenciar observação direta, evento reportado pelo agente e dados indisponíveis.
@@ -35,6 +35,8 @@ Este roadmap acompanha a direção local-first e independente de fornecedor. Os 
 - Bloqueio universal de ações em hosts que não oferecem pontos confiáveis de autorização.
 
 ## Validação que ainda depende de host real
+
+- Instalar o conector no Cursor Desktop do usuário e verificar agente, sessão e linha do tempo com eventos reais.
 
 - Configurar um host MCP real e confirmar descoberta das ferramentas.
 - Confirmar se o host reporta sessões automaticamente ou exige chamadas explícitas do agente.
