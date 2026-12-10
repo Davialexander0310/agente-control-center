@@ -30,7 +30,7 @@ acc = ACCClient(
 AGENT_ID = "meu-agente-01"
 AGENT_NAME = "Meu Agente Python"
 
-acc.heartbeat(AGENT_ID, AGENT_NAME)
+acc.heartbeat(AGENT_ID, AGENT_NAME, capabilities=["research", "summarization"])
 acc.emit(
     agent_id=AGENT_ID,
     agent_name=AGENT_NAME,
@@ -44,7 +44,7 @@ acc.emit(
 ## Heartbeat contínuo
 
 ```python
-acc.start_heartbeat(AGENT_ID, AGENT_NAME, interval=30)
+acc.start_heartbeat(AGENT_ID, AGENT_NAME, interval=30, capabilities=["research", "summarization"])
 
 try:
     # Execute o trabalho normal do seu agente aqui.
@@ -87,6 +87,8 @@ Há um template em `examples/agent_integration_template.py`. Ele demonstra heart
 4. Emita eventos de início, conclusão e erro sem incluir segredos.
 5. Para operações sensíveis, chame `request_approval` e só prossiga se retornar `True`.
 6. Encerre o heartbeat em um bloco `finally`.
+
+O heartbeat aceita uma lista opcional de capacidades, que fica registrada no ACC e pode ser atualizada sem alterar o código do backend. Para hosts de IA que suportam MCP, prefira o [gateway universal](../mcp-gateway/README.md), que evita integrar o SDK manualmente no fluxo do agente.
 
 O SDK é uma ponte de observabilidade e aprovação: ele não injeta automaticamente o ACC no processo de raciocínio de um modelo, nem controla ferramentas privadas do provedor. Para isso, a integração precisa chamar o SDK no fluxo do agente.
 
