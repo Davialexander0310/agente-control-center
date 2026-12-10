@@ -1,0 +1,76 @@
+import io
+import json
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from acc_cursor_hook import handle, read_state, write_state
+
+
+class CursorHookTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.state_patch = patch("acc_cursor_hook.STATE_DIR", __import__("pathlib").Path(self.temp.name))
+        self.file_patch = patch("acc_cursor_hook.STATE_FILE", __import__("pathlib").Path(self.temp.name) / "state.json")
+        self.key_patch = patch("acc_cursor_hook.API_KEY", "test-key")
+        self.state_patch.start()
+        self.file_patch.start()
+        self.key_patch.start()
+        self.addCleanup(self.temp.cleanup)
+        self.addCleanup(self.state_patch.stop)
+        self.addCleanup(self.file_patch.stop)
+        self.addCleanup(self.key_patch.stop)
+
+    def test_post_tool_event_sends_only_safe_metadata(self):
+        calls = []
+
+        def fake_request(method, path, body=None):
+            calls.append((method, path, body))
+            if path == "/api/v1/sessions":
+                return {"id": "internal-session-id"}
+            return {}
+
+        payload = {
+            "hook_event_name": "postToolUse",
+            "conversation_id": "cursor-conversation-123",
+            "model": "model-test",
+            "workspace_roots": ["C:/work/demo-project"],
+            "tool_name": "Shell",
+            "tool_input": {"command": "do-not-send-this"},
+            "tool_output": "do-not-send-this-either",
+            "duration": 1234,
+        }
+        with patch("acc_cursor_hook.request", side_effect=fake_request):
+            handle(payload)
+
+        event = next(body for _, path, body in calls if path == "/api/v1/events")
+        self.assertEqual(event["event_type"], "tool.completed")
+        self.assertEqual(event["session_id"], "internal-session-id")
+        self.assertEqual(event["payload"]["tool_name"], "Shell")
+        self.assertNotIn("do-not-send-this", json.dumps(event))
+        self.assertEqual(read_state()["sessions"]["cursor-conversation-123"], "internal-session-id")
+
+    def test_session_end_marks_session_completed(self):
+        calls = []
+
+        def fake_request(method, path, body=None):
+            calls.append((method, path, body))
+            if path == "/api/v1/sessions":
+                return {"id": "internal-session-id"}
+            return {}
+
+        payload = {
+            "hook_event_name": "sessionEnd",
+            "session_id": "cursor-session-456",
+            "reason": "completed",
+        }
+        with patch("acc_cursor_hook.request", side_effect=fake_request):
+            handle(payload)
+
+        session_update = [body for _, path, body in calls if path == "/api/v1/sessions"][-1]
+        self.assertEqual(session_update["status"], "completed")
+        self.assertIn("ended_at", session_update)
+
+
+if __name__ == "__main__":
+    unittest.main()
