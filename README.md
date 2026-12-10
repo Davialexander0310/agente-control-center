@@ -6,7 +6,7 @@
 
 Núcleo local de governança Human-in-the-Loop para supervisionar agentes de IA. O ACC recebe eventos, aplica políticas, registra solicitações de aprovação e apresenta alertas em uma interface web que também pode ser aberta em um celular.
 
-> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes, políticas, aprovações, WebSocket e uma fila supervisionada de tarefas para o Windows Executor. O catálogo de ações está centralizado; nesta versão, somente a abertura do Bloco de Notas está habilitada. Integrações com provedores de IA, coordenação multiagente e pareamento PhoneBox ainda estão em desenvolvimento.
+> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes, políticas, aprovações, WebSocket e uma fila supervisionada de tarefas para o Windows Executor. O catálogo central oferece sete ações locais no Windows, todas com aprovação humana obrigatória. Integrações com provedores de IA, coordenação multiagente e pareamento PhoneBox ainda estão em desenvolvimento.
 
 ## Arquitetura atual
 
