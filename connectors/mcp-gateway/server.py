@@ -154,7 +154,7 @@ def acc_request_computer_action(
         raise ValueError("Explique o motivo da solicitação.")
     result = client.create_task(
         action=action_id,
-        requested_by=f"MCP:{agent_id}",
+        requested_by=f"MCP:{agent_id[:40]} | {reason.strip()[:70]}",
     )
     return {
         "task": result,
