@@ -381,3 +381,31 @@ def test_task_creation_registers_executor_agent_when_missing():
     assert executor is not None
     assert executor.name == "ACC Windows Executor"
     db.close()
+
+def test_agent_heartbeat_persists_dynamic_capabilities():
+    agent_id = "mcp-capability-agent"
+    first = client.post(
+        "/api/v1/agents/heartbeat",
+        headers=HEADERS,
+        json={
+            "agent_id": agent_id,
+            "agent_name": "Agente MCP",
+            "capabilities": ["research", "summarization", "python"],
+        },
+    )
+    assert first.status_code == 200
+
+    listed = client.get("/api/v1/agents", headers=HEADERS)
+    agent = next(item for item in listed.json() if item["id"] == agent_id)
+    assert agent["capabilities"] == ["research", "summarization", "python"]
+
+    refreshed = client.post(
+        "/api/v1/agents/heartbeat",
+        headers=HEADERS,
+        json={"agent_id": agent_id, "agent_name": "Agente MCP atualizado"},
+    )
+    assert refreshed.status_code == 200
+
+    listed = client.get("/api/v1/agents", headers=HEADERS)
+    agent = next(item for item in listed.json() if item["id"] == agent_id)
+    assert agent["capabilities"] == ["research", "summarization", "python"]
