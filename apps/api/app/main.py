@@ -272,6 +272,10 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
     if linked_session is not None:
         current_activity = linked_session.last_activity_at
         event_time = event_in.timestamp
+        if current_activity is not None and current_activity.tzinfo is None:
+            current_activity = current_activity.replace(tzinfo=timezone.utc)
+        if event_time.tzinfo is None:
+            event_time = event_time.replace(tzinfo=timezone.utc)
         if current_activity is None or event_time > current_activity:
             linked_session.last_activity_at = event_time
 
