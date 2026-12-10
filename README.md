@@ -6,7 +6,7 @@
 
 Núcleo local de governança Human-in-the-Loop para supervisionar agentes de IA. O ACC recebe eventos, aplica políticas, registra solicitações de aprovação e apresenta alertas em uma interface web que também pode ser aberta em um celular.
 
-> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes, políticas, aprovações, WebSocket e uma fila supervisionada de tarefas para o Windows Executor. O catálogo de ações está centralizado; nesta versão, somente a abertura do Bloco de Notas está habilitada. Automações completas, coordenação multiagente e pareamento PhoneBox ainda estão em desenvolvimento.
+> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes, políticas, aprovações, WebSocket e uma fila supervisionada de tarefas para o Windows Executor. O catálogo de ações está centralizado; nesta versão, somente a abertura do Bloco de Notas está habilitada. Integrações com provedores de IA, coordenação multiagente e pareamento PhoneBox ainda estão em desenvolvimento.
 
 ## Arquitetura atual
 
@@ -70,12 +70,12 @@ python -m pytest -v
 
 - [Auditoria de integração da nova interface](docs/ACC_UI_BACKEND_AUDIT.md)
 - [Documentação da API](apps/api/README.md)
-- [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)
+- [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)\n- [Conectando um agente Python ao ACC](connectors/python-sdk/README.md)
 
 ## Execução supervisionada no Windows
 
-A tela **Tarefas** carrega as ações habilitadas por `GET /api/v1/tasks/actions`. Cada ação possui identificador, título, descrição, categoria, plataformas suportadas, risco e requisito de aprovação.
+A tela **Tarefas** carrega as ações habilitadas por `GET /api/v1/tasks/actions`, lista o histórico recente e permite solicitar, aprovar, rejeitar e cancelar tarefas antes de sua execução. Cada ação possui identificador, título, descrição, categoria, plataformas suportadas, risco e requisito de aprovação.
 
-Todas as ações habilitadas nesta versão exigem aprovação humana. O backend valida o identificador e o Executor confere novamente o catálogo antes de chamar um handler local explicitamente permitido. A única ação habilitada atualmente é **Abrir o Bloco de Notas**.
+Todas as ações habilitadas nesta versão exigem aprovação humana. O backend valida o identificador e o Executor confere novamente o catálogo antes de chamar um handler local explicitamente permitido. As ações habilitadas são abrir Notepad/Calculadora/navegador em página fixa, consultar informações do sistema/processos/CPU-RAM e salvar uma captura de tela local. A captura é classificada como risco alto e a imagem não é enviada ao servidor.
 
 O Executor não aceita comandos arbitrários, PowerShell, scripts, shell, caminhos ou argumentos enviados pelo painel. Consulte [a documentação do conector](connectors/pc-executor/README.md) para conhecer o fluxo e suas limitações.
