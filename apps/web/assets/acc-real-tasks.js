@@ -48,7 +48,8 @@
       running: ["tag-accent", "EXECUTANDO"],
       completed: ["tag-ok", "CONCLUÍDA"],
       failed: ["tag-err", "FALHOU"],
-      rejected: ["tag-err", "REJEITADA"]
+      rejected: ["tag-err", "REJEITADA"],
+      cancelled: ["tag-err", "CANCELADA"]
     };
     const item = map[status] || ["", String(status || "DESCONHECIDO").toUpperCase()];
     return '<span class="tag ' + item[0] + '">' + item[1] + "</span>";
@@ -112,8 +113,11 @@
           data.map(function (task) {
             const controls = task.status === "pending_approval"
               ? '<button class="btn btn-ok btn-xs" data-acc-decision="approve" data-task-id="' + escapeHtml(task.id) + '">Aprovar</button> ' +
-                '<button class="btn btn-danger btn-xs" data-acc-decision="reject" data-task-id="' + escapeHtml(task.id) + '">Rejeitar</button>'
-              : "—";
+                '<button class="btn btn-danger btn-xs" data-acc-decision="reject" data-task-id="' + escapeHtml(task.id) + '">Rejeitar</button> ' +
+                '<button class="btn btn-xs" data-acc-cancel data-task-id="' + escapeHtml(task.id) + '">Cancelar</button>'
+              : task.status === "queued"
+                ? '<button class="btn btn-xs" data-acc-cancel data-task-id="' + escapeHtml(task.id) + '">Cancelar</button>'
+                : "—";
             return '<tr><td><strong>' + escapeHtml(task.title) + '</strong><div class="mono text-3" style="font-size:10px;">' +
               escapeHtml(task.action) + " · " + escapeHtml(task.id) + '</div></td>' +
               '<td>' + statusTag(task.status) + '</td><td class="text-2" style="max-width:260px;white-space:normal;">' +
@@ -149,6 +153,20 @@
     }
   }
 
+  async function cancelTask(taskId) {
+    try {
+      const response = await fetch(endpoint + "/" + encodeURIComponent(taskId) + "/cancel", {
+        method: "POST", credentials: "same-origin"
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Não foi possível cancelar a tarefa.");
+      await loadTasks();
+      if (window.showToast) showToast("Tarefa cancelada", "Ela não será executada pelo Executor.", "warn");
+    } catch (error) {
+      if (window.showToast) showToast("Falha ao cancelar", error.message, "err");
+    }
+  }
+
   async function decideTask(taskId, decision) {
     try {
       const response = await fetch(endpoint + "/" + encodeURIComponent(taskId) + "/" + decision, {
@@ -174,6 +192,8 @@
       loadActions();
       return loadTasks();
     }
+    const cancel = event.target.closest("[data-acc-cancel]");
+    if (cancel) return cancelTask(cancel.dataset.taskId);
     const decision = event.target.closest("[data-acc-decision]");
     if (decision) return decideTask(decision.dataset.taskId, decision.dataset.accDecision);
   });
