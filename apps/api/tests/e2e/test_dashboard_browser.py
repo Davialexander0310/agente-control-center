@@ -136,6 +136,18 @@ def test_dashboard_login_navigation_and_logout(acc_server):
             expect(page.locator("#viewContainer")).to_contain_text("Projeto E2E")
             expect(page.locator("#viewContainer")).to_contain_text("125")
 
+            page.locator("#sidebarNav").get_by_role("button", name="Tarefas").click()
+            expect(page.locator("#topbarTitle")).to_have_text("TAREFAS")
+            expect(page.locator("#acc-real-task-panel")).to_be_visible()
+            page.locator("[data-acc-action]").select_option("open_notepad")
+            page.locator("[data-acc-create]").click()
+            expect(page.locator("#acc-real-task-panel")).to_contain_text("Abrir o Bloco de Notas")
+            expect(page.locator("#acc-real-task-panel")).to_contain_text("AGUARDANDO APROVAÇÃO")
+            page.locator("[data-acc-decision='approve']").click()
+            expect(page.locator("#acc-real-task-panel")).to_contain_text("NA FILA")
+            page.locator("[data-acc-cancel]").click()
+            expect(page.locator("#acc-real-task-panel")).to_contain_text("CANCELADA")
+
             page.locator("#acc-logout").click()
             expect(page.locator("#acc-auth-overlay")).to_be_visible()
             unauthenticated_response = page.request.get(f"{acc_server}/api/v1/agents")
