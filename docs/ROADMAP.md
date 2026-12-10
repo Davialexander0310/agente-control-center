@@ -13,13 +13,14 @@ Este roadmap acompanha a direção local-first e independente de fornecedor. Os 
 - [x] Ferramenta MCP opcional para reportar sessões.
 - [x] Área de sessões no painel com filtros e estado vazio.
 - [x] Testes automatizados de API, SDK e navegador.
+- [x] Associação opcional e validada de eventos a sessões, com linha do tempo cronológica na API e no painel.
 - [x] CI separada para testes de API/SDK e browser.
 
 ## Próxima etapa
 
 1. **Conector real para um host disponível:** escolher um host que o usuário já utilize e confirmar quais metadados e eventos ele expõe oficialmente. Não exigir instalação de Claude Code.
 2. **Descoberta e atualização de sessões:** automatizar o envio de início, atividade e encerramento usando os mecanismos que o host realmente oferece.
-3. **Auditoria vinculada à sessão:** associar eventos existentes a uma sessão e mostrar a origem de cada informação.
+3. **Auditoria mais completa:** identificar a origem e o nível de confiança de cada evento, sem confundir relatos do agente com observação direta.
 4. **Qualidade e confiança dos dados:** diferenciar observação direta, evento reportado pelo agente e dados indisponíveis.
 5. **Uso por sessão:** armazenar contadores somente quando a fonte os fornece e documentar a origem.
 6. **Estimativas de custo:** usar preços e regras por provedor, separar API de planos por assinatura e indicar claramente estimativas.
