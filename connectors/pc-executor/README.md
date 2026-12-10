@@ -25,7 +25,8 @@ O catálogo atualmente oferece sete ações, todas com aprovação humana obriga
 - `open_browser`: abre o navegador padrão em `https://example.com`, um endereço fixo de teste; não recebe URLs externas.
 - `get_system_info`: consulta sistema operacional, versão, arquitetura e versão do Python.
 - `get_running_processes`: lista até 20 nomes de processos e PIDs, sem caminhos ou linhas de comando. Esta ação é classificada como risco médio.
-- `get_resource_usage`: consulta carga média da CPU e memória RAM total, livre e usada; classificada como risco médio.\n- `capture_screen`: salva uma captura PNG da tela principal em `%LOCALAPPDATA%\ACC\captures`. A imagem permanece no computador e não é enviada ao ACC Core. Por revelar conteúdo visual potencialmente privado, é classificada como risco alto e sempre exige aprovação.
+- `get_resource_usage`: consulta carga média da CPU e memória RAM total, livre e usada; classificada como risco médio.
+- `capture_screen`: salva uma captura PNG da tela principal em `%LOCALAPPDATA%\ACC\captures`. A imagem permanece no computador e não é enviada ao ACC Core. Por revelar conteúdo visual potencialmente privado, é classificada como risco alto e sempre exige aprovação.
 
 O fluxo é:
 
@@ -74,6 +75,7 @@ Pressione `Ctrl+C` no terminal do Executor. O processo para de enviar heartbeats
 
 - As ações são fixas e limitadas ao catálogo; cada handler precisa existir na allowlist local.
 - O catálogo descreve as ações, mas a execução exige um handler explícito no Executor.
-- Tarefas pendentes ou aprovadas ainda não retiradas pelo Executor podem ser canceladas no painel. Uma tarefa em execução não pode ser interrompida por cancelamento no ACC.\n- Não há recuperação automática de tarefas interrompidas se o Executor ou o Windows fechar durante a execução.
+- Tarefas pendentes ou aprovadas ainda não retiradas pelo Executor podem ser canceladas no painel. Uma tarefa em execução não pode ser interrompida por cancelamento no ACC.
+- Não há recuperação automática de tarefas interrompidas se o Executor ou o Windows fechar durante a execução.
 - O polling é local e autenticado com a chave do ACC.
 - Não habilite execução arbitrária de comandos como atalho.
