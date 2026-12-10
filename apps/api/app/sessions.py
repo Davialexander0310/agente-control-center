@@ -1,0 +1,121 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from app import models
+from app.database import get_db
+from app.schemas.sessions import SessionUpsert
+
+router = APIRouter(prefix="/api/v1/sessions", tags=["sessions"])
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
+
+
+def serialize_session(session: models.AgentSession) -> dict:
+    return {
+        "id": session.id,
+        "provider": session.provider,
+        "external_session_id": session.external_session_id,
+        "agent_id": session.agent_id,
+        "agent_name": session.agent_name,
+        "display_name": session.display_name,
+        "project_name": session.project_name,
+        "model": session.model,
+        "status": session.status,
+        "started_at": _iso(session.started_at),
+        "last_activity_at": _iso(session.last_activity_at),
+        "ended_at": _iso(session.ended_at),
+        "usage": {
+            "input_tokens": session.input_tokens,
+            "output_tokens": session.output_tokens,
+            "cache_read_tokens": session.cache_read_tokens,
+            "cache_write_tokens": session.cache_write_tokens,
+        },
+    }
+
+
+@router.post("", status_code=200)
+def upsert_session(body: SessionUpsert, db: Session = Depends(get_db)) -> dict:
+    session = (
+        db.query(models.AgentSession)
+        .filter(
+            models.AgentSession.provider == body.provider,
+            models.AgentSession.external_session_id == body.external_session_id,
+        )
+        .first()
+    )
+
+    if not db.query(models.Agent).filter(models.Agent.id == body.agent_id).first():
+        db.add(models.Agent(
+            id=body.agent_id,
+            name=body.agent_name,
+            status="unknown",
+        ))
+
+    values = {
+        "agent_id": body.agent_id,
+        "agent_name": body.agent_name,
+        "display_name": body.display_name,
+        "project_name": body.project_name,
+        "model": body.model,
+        "status": body.status,
+        "started_at": body.started_at,
+        "last_activity_at": body.last_activity_at,
+        "ended_at": body.ended_at,
+    }
+
+    if body.usage is not None:
+        values.update({
+            "input_tokens": body.usage.input_tokens,
+            "output_tokens": body.usage.output_tokens,
+            "cache_read_tokens": body.usage.cache_read_tokens,
+            "cache_write_tokens": body.usage.cache_write_tokens,
+        })
+
+    if session is None:
+        session = models.AgentSession(
+            id=str(uuid4()),
+            provider=body.provider,
+            external_session_id=body.external_session_id,
+            **values,
+        )
+        db.add(session)
+    else:
+        for key, value in values.items():
+            setattr(session, key, value)
+
+    db.commit()
+    db.refresh(session)
+    return serialize_session(session)
+
+
+@router.get("")
+def list_sessions(
+    provider: str | None = Query(default=None, min_length=2, max_length=40),
+    status: str | None = Query(default=None, pattern=r"^(active|idle|completed|unknown)$"),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    query = db.query(models.AgentSession)
+    if provider:
+        query = query.filter(models.AgentSession.provider == provider.lower())
+    if status:
+        query = query.filter(models.AgentSession.status == status)
+    rows = (
+        query.order_by(models.AgentSession.last_activity_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return [serialize_session(row) for row in rows]
+
+
+@router.get("/{session_id}")
+def get_session(session_id: str, db: Session = Depends(get_db)) -> dict:
+    session = db.query(models.AgentSession).filter(models.AgentSession.id == session_id).first()
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return serialize_session(session)
