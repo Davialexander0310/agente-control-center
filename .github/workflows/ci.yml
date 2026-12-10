@@ -39,7 +39,7 @@ jobs:
       - name: Run pytest suite
         env:
           ACC_API_KEY: test-secret-key-ci
-        run: python -m pytest -v
+        run: python -m pytest -v --ignore=tests/e2e
 
   test-browser:
     runs-on: ubuntu-latest
