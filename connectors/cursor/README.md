@@ -20,10 +20,11 @@ Este conector usa os hooks oficiais do Cursor para enviar ao ACC eventos de cicl
 
 ## Instalação global no Windows
 
-1. Copie `acc_cursor_hook.py` para `%USERPROFILE%\\.cursor\\hooks\\acc_cursor_hook.py`.
-2. Configure `ACC_API_KEY` no ambiente do usuário com a chave local do ACC. Não coloque a chave em `hooks.json`, no projeto ou no Git.
-3. Configure `ACC_API_BASE_URL` como `http://127.0.0.1:8000`, se o padrão não servir.
-4. Mescle os hooks abaixo no arquivo `%USERPROFILE%\\.cursor\\hooks.json`. Preserve os hooks que já existirem.
+1. Na pasta `connectors/cursor` deste repositório, clique com o botão direito em `install.bat` e escolha **Executar** (ou execute `install.ps1` no PowerShell).
+2. O instalador faz backup do `hooks.json` existente, copia o conector e mescla os eventos do ACC sem apagar os hooks que você já configurou.
+3. Ele pede a chave de acesso do ACC e salva como variável de ambiente do usuário do Windows. A chave não é gravada no arquivo de configuração nem no repositório.
+4. O endereço padrão é `http://127.0.0.1:8000`. Se o ACC estiver em outro endereço, defina `ACC_API_BASE_URL` nas variáveis de ambiente do Windows.
+5. Feche e abra o Cursor para que ele herde as novas variáveis de ambiente.
 
 ```json
 {
@@ -50,7 +51,7 @@ Este conector usa os hooks oficiais do Cursor para enviar ao ACC eventos de cicl
 
 O Cursor observa alterações no arquivo de configuração. Se os hooks não aparecerem, confira a saída **View → Output → Hooks** e confirme que `python` funciona no mesmo terminal do Cursor.
 
-## Testes locais
+## Como confirmar a conexão\n\nDepois de reiniciar o Cursor e iniciar uma conversa no Agents Window, o agente `Cursor (local)` deve aparecer na área de Agentes e a conversa deve aparecer em Sessões. Faça uma chamada simples de ferramenta e confira a linha do tempo. Se não aparecer, abra **View → Output → Hooks** no Cursor. O conector não lê nem envia prompts, comandos, argumentos ou saídas.\n\n## Testes locais
 
 ```powershell
 $env:ACC_API_KEY = "chave-de-teste"
@@ -59,7 +60,7 @@ python -m unittest discover -s connectors/cursor/tests -v
 
 ## Limites conhecidos
 
-- Os hooks documentados aqui cobrem o Cursor Desktop/Agents Window; não presumem cobertura equivalente do Cursor CLI, Tab completions ou Cloud Agents.
+- Os hooks documentados aqui cobrem o Cursor Desktop/Agents Window. `sessionStart` e `sessionEnd` são limites da conversa no editor; Cloud Agents não oferecem esses mesmos limites de sessão, e o Cursor CLI não foi validado por este conector.
 - Tokens e custos não são reportados: não há métrica de uso incluída neste conector.
 - A telemetria depende dos hooks realmente disparados pelo Cursor e da disponibilidade do ACC. Ela não é uma gravação completa de toda atividade.
 - O primeiro uso precisa ser configurado na máquina do usuário. O repositório não instala hooks nem altera configurações pessoais automaticamente.
