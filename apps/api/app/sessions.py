@@ -130,6 +130,41 @@ def list_sessions(
     return [serialize_session(row) for row in rows]
 
 
+@router.get("/{session_id}/events")
+def list_session_events(
+    session_id: str,
+    limit: int = Query(default=100, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    session = db.query(models.AgentSession).filter(models.AgentSession.id == session_id).first()
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    rows = (
+        db.query(models.Event)
+        .filter(
+            models.Event.session_id == session_id,
+            models.Event.agent_id == session.agent_id,
+        )
+        .order_by(models.Event.timestamp.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "event_id": event.event_id,
+            "session_id": event.session_id,
+            "agent_id": event.agent_id,
+            "agent_name": event.agent_name,
+            "event_type": event.event_type,
+            "severity": event.severity,
+            "title": event.title,
+            "timestamp": _iso(event.timestamp),
+        }
+        for event in reversed(rows)
+    ]
+
+
 @router.get("/{session_id}")
 def get_session(session_id: str, db: Session = Depends(get_db)) -> dict:
     session = db.query(models.AgentSession).filter(models.AgentSession.id == session_id).first()
