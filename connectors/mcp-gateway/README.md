@@ -9,6 +9,7 @@ A integração acontece no nível do protocolo, não no nível do modelo. O host
 - Um gateway e um conjunto de ferramentas para todos os hosts compatíveis com MCP.
 - Descoberta automática das ferramentas e respectivos parâmetros pelo host.
 - Registro do agente, heartbeat, eventos, pedidos de aprovação e solicitação de ações locais.
+- Registro persistente das capacidades anunciadas por cada agente; elas aparecem em `GET /api/v1/agents` e podem ser atualizadas a qualquer momento.
 - Sem SDK específico por provedor e sem enviar a chave do ACC ao modelo como texto.
 - As ações locais continuam limitadas ao catálogo fixo do Executor e exigem aprovação humana.
 
@@ -47,7 +48,7 @@ Reinicie o host MCP para carregar as ferramentas. A configuração exata e o loc
 | `acc_list_computer_actions` | Descobre as ações locais disponíveis. |
 | `acc_request_computer_action` | Solicita uma ação local, que fica pendente de aprovação humana. |
 
-O agente deve chamar `acc_register_agent` no início da sessão e depois usar as ferramentas conforme necessário. O heartbeat para quando o processo do gateway termina; a presença expira naturalmente no ACC.
+O agente deve chamar `acc_register_agent` no início da sessão e depois usar as ferramentas conforme necessário. A lista `capabilities` é enviada no heartbeat e persistida pelo Core; não existe uma lista fixa de agentes ou de capacidades codificada no gateway. O heartbeat para quando o processo do gateway termina; a presença expira naturalmente no ACC.
 
 ## Limites importantes
 
