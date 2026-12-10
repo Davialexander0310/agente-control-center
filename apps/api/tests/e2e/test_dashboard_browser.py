@@ -139,6 +139,7 @@ def test_dashboard_login_navigation_and_logout(acc_server):
             page.locator("#sidebarNav").get_by_role("button", name="Tarefas").click()
             expect(page.locator("#topbarTitle")).to_have_text("TAREFAS")
             expect(page.locator("#acc-real-task-panel")).to_be_visible()
+            expect(page.locator("[data-acc-create]")).to_be_enabled()
             page.locator("[data-acc-action]").select_option("open_notepad")
             page.locator("[data-acc-create]").click()
             expect(page.locator("#acc-real-task-panel")).to_contain_text("Abrir o Bloco de Notas")
