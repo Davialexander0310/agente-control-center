@@ -99,6 +99,7 @@ python -m pytest -v
 - [Gateway MCP universal](connectors/mcp-gateway/README.md)
 - [Conectando um agente Python pelo SDK](connectors/python-sdk/README.md)
 - [Direção do produto](docs/PRODUCT_DIRECTION.md)
+- [Roadmap de implementação](docs/ROADMAP.md)
 - [Contrato da API de sessões](docs/SESSION_API.md)
 
 ## Execução supervisionada no Windows
