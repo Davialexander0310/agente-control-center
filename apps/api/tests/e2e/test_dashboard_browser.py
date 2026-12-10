@@ -1,3 +1,4 @@
+import json
 import os
 import socket
 import subprocess
@@ -97,9 +98,38 @@ def test_dashboard_login_navigation_and_logout(acc_server):
             page.locator("#sidebarNav").get_by_role("button", name="Agentes").click()
             expect(page.locator("#topbarTitle")).to_have_text("AGENTES")
             expect(page.locator("#viewContainer")).to_contain_text("DADOS REAIS")
+            expect(page.locator("body")).to_contain_text("NÚCLEO LOCAL")
 
             authenticated_response = page.request.get(f"{acc_server}/api/v1/agents")
             assert authenticated_response.status == 200
+
+            page.locator("#menuPullTab").click()
+            page.locator("#sidebarNav").get_by_role("button", name="Sessões").click()
+            expect(page.locator("#topbarTitle")).to_have_text("SESSÕES")
+            expect(page.locator("#viewContainer")).to_contain_text("Nenhuma sessão recebida ainda")
+
+            session_payload = {
+                "provider": "browser-e2e",
+                "external_session_id": "browser-session-001",
+                "agent_id": "browser-test-agent",
+                "agent_name": "Agente Browser",
+                "display_name": "Sessão E2E",
+                "project_name": "Projeto E2E",
+                "status": "active",
+                "started_at": "2026-12-09T10:00:00Z",
+                "last_activity_at": "2026-12-09T10:05:00Z",
+                "usage": {"input_tokens": 100, "output_tokens": 25}
+            }
+            created_session = page.request.post(
+                f"{acc_server}/api/v1/sessions",
+                data=json.dumps(session_payload),
+                headers={"Content-Type": "application/json"}
+            )
+            assert created_session.status == 200
+            page.locator("[data-acc-session-refresh]").click()
+            expect(page.locator("#viewContainer")).to_contain_text("Sessão E2E")
+            expect(page.locator("#viewContainer")).to_contain_text("Projeto E2E")
+            expect(page.locator("#viewContainer")).to_contain_text("125")
 
             page.locator("#acc-logout").click()
             expect(page.locator("#acc-auth-overlay")).to_be_visible()
