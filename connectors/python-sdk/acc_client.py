@@ -53,19 +53,24 @@ class ACCClient:
             },
         )
 
-    def heartbeat(self, agent_id: str, agent_name: str) -> dict:
-        """Send one presence heartbeat to the ACC Core."""
-        return self._request(
-            "POST",
-            "/api/v1/agents/heartbeat",
-            {"agent_id": agent_id, "agent_name": agent_name},
-        )
+    def heartbeat(
+        self,
+        agent_id: str,
+        agent_name: str,
+        capabilities: list[str] | None = None,
+    ) -> dict:
+        """Send presence and optional dynamically discovered capabilities to ACC."""
+        body = {"agent_id": agent_id, "agent_name": agent_name}
+        if capabilities is not None:
+            body["capabilities"] = capabilities[:40]
+        return self._request("POST", "/api/v1/agents/heartbeat", body)
 
     def start_heartbeat(
         self,
         agent_id: str,
         agent_name: str,
         interval: float = 30.0,
+        capabilities: list[str] | None = None,
     ) -> None:
         """Send heartbeats in the background until stop_heartbeat is called."""
         if interval < 5:
@@ -81,7 +86,7 @@ class ACCClient:
         def run() -> None:
             while not stop_event.is_set():
                 try:
-                    self.heartbeat(agent_id, agent_name)
+                    self.heartbeat(agent_id, agent_name, capabilities=capabilities)
                 except Exception:
                     logger.exception("Falha ao enviar heartbeat do agente %s", agent_id)
                 if stop_event.wait(interval):
