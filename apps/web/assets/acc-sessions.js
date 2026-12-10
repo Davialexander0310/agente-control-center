@@ -41,7 +41,7 @@
     label.className = "nav-section-label";
     label.textContent = "Observabilidade";
     const button = document.createElement("button");
-    button.className = "nav-item" + (window.STATE && STATE.route === "sessoes" ? " active" : "");
+    button.className = "nav-item" + (typeof STATE !== "undefined" && STATE.route === "sessoes" ? " active" : "");
     button.type = "button";
     button.setAttribute("data-acc-sessions-nav", "");
     button.innerHTML = '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M7 8h10M7 12h6M7 16h4"/></svg><span>Sessões</span>';
@@ -132,7 +132,7 @@
   };
 
   window.renderAll = function () {
-    if (window.STATE && STATE.route === "sessoes") {
+    if (typeof STATE !== "undefined" && STATE.route === "sessoes") {
       window.renderSidebar();
       if (window.updateNotifBadge) window.updateNotifBadge();
       const view = document.getElementById("viewContainer");
@@ -164,5 +164,5 @@
   });
 
   window.renderSidebar();
-  if (window.STATE && STATE.route === "sessoes") window.renderAll();
+  if (typeof STATE !== "undefined" && STATE.route === "sessoes") window.renderAll();
 })();
