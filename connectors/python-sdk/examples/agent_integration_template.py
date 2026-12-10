@@ -27,7 +27,7 @@ def main() -> int:
     acc = ACCClient(base_url=ACC_URL, api_key=os.getenv("ACC_API_KEY"))
     acc.heartbeat(AGENT_ID, AGENT_NAME)
     acc.start_heartbeat(AGENT_ID, AGENT_NAME, interval=30)
-    acc.report_session(
+    session = acc.report_session(
         provider="python-sdk-example",
         external_session_id=SESSION_ID,
         agent_id=AGENT_ID,
@@ -43,6 +43,7 @@ def main() -> int:
             event_type="task.started",
             title="Agente iniciou uma execução",
             severity="info",
+            session_id=session["id"],
         )
         result = run_agent_work()
         acc.emit(
@@ -52,6 +53,7 @@ def main() -> int:
             title="Agente concluiu a execução",
             severity="info",
             description=result[:500],
+            session_id=session["id"],
         )
         acc.report_session(
             provider="python-sdk-example",
@@ -71,6 +73,7 @@ def main() -> int:
             title="Agente falhou durante a execução",
             severity="high",
             description=str(exc)[:500],
+            session_id=session["id"],
         )
         acc.report_session(
             provider="python-sdk-example",
