@@ -139,8 +139,9 @@ def acc_report_event(
     severity: Literal["info", "warning", "high", "critical"] = "info",
     description: str | None = None,
     payload: dict[str, Any] | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
-    """Send a task-started, task-completed, or error event to the ACC timeline."""
+    """Send a task event to the ACC timeline and optionally link it to a reported session."""
     agent_name = _registered.get(agent_id)
     if not agent_name:
         raise ValueError("Registre o agente primeiro com acc_register_agent.")
@@ -152,6 +153,7 @@ def acc_report_event(
         severity=severity,
         description=description,
         payload=payload or {},
+        session_id=session_id,
     )
 
 
