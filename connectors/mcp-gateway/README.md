@@ -43,12 +43,13 @@ Reinicie o host MCP para carregar as ferramentas. A configuração exata e o loc
 |---|---|
 | `acc_register_agent` | Registra nome/ID e inicia heartbeat enquanto a conexão MCP estiver ativa. |
 | `acc_report_event` | Envia início, conclusão ou falha para a linha do tempo. |
+| `acc_report_session` | Cria ou atualiza uma sessão quando o host fornece um identificador estável e metadados confiáveis. |
 | `acc_request_human_approval` | Aguarda decisão humana no painel antes de prosseguir. |
 | `acc_list_agents` | Lista agentes e presença. |
 | `acc_list_computer_actions` | Descobre as ações locais disponíveis. |
 | `acc_request_computer_action` | Solicita uma ação local, que fica pendente de aprovação humana. |
 
-O agente deve chamar `acc_register_agent` no início da sessão e depois usar as ferramentas conforme necessário. A lista `capabilities` é enviada no heartbeat e persistida pelo Core; não existe uma lista fixa de agentes ou de capacidades codificada no gateway. O heartbeat para quando o processo do gateway termina; a presença expira naturalmente no ACC.
+O agente deve chamar `acc_register_agent` no início da sessão e depois usar as ferramentas conforme necessário. Quando o host fornecer um identificador estável e estado de sessão, use `acc_report_session` para atualizar a sessão. O campo `provider` identifica o host/conector (por exemplo, `cursor`, `codex` ou `custom-agent`); não invente tokens ou metadados indisponíveis. A lista `capabilities` é enviada no heartbeat e persistida pelo Core; não existe uma lista fixa de agentes ou de capacidades codificada no gateway. O heartbeat para quando o processo do gateway termina; a presença expira naturalmente no ACC.
 
 ## Limites importantes
 
