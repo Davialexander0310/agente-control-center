@@ -65,6 +65,41 @@ class ACCClient:
             body["capabilities"] = capabilities[:40]
         return self._request("POST", "/api/v1/agents/heartbeat", body)
 
+    def report_session(
+        self,
+        provider: str,
+        external_session_id: str,
+        agent_id: str,
+        agent_name: str,
+        status: str = "unknown",
+        display_name: str | None = None,
+        project_name: str | None = None,
+        model: str | None = None,
+        started_at: str | None = None,
+        last_activity_at: str | None = None,
+        ended_at: str | None = None,
+        usage: dict[str, int | None] | None = None,
+    ) -> dict:
+        """Create or update a provider-neutral agent session in ACC."""
+        body: dict[str, Any] = {
+            "provider": provider,
+            "external_session_id": external_session_id,
+            "agent_id": agent_id,
+            "agent_name": agent_name,
+            "status": status,
+        }
+        optional_fields = {
+            "display_name": display_name,
+            "project_name": project_name,
+            "model": model,
+            "started_at": started_at,
+            "last_activity_at": last_activity_at,
+            "ended_at": ended_at,
+            "usage": usage,
+        }
+        body.update({key: value for key, value in optional_fields.items() if value is not None})
+        return self._request("POST", "/api/v1/sessions", body)
+
     def start_heartbeat(
         self,
         agent_id: str,
