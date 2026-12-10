@@ -42,7 +42,7 @@ Reinicie o host MCP para carregar as ferramentas. A configuração exata e o loc
 | Ferramenta | Função |
 |---|---|
 | `acc_register_agent` | Registra nome/ID e inicia heartbeat enquanto a conexão MCP estiver ativa. |
-| `acc_report_event` | Envia início, conclusão ou falha para a linha do tempo. |
+| `acc_report_event` | Envia início, conclusão ou falha e pode vinculá-los a uma sessão existente. |
 | `acc_report_session` | Cria ou atualiza uma sessão quando o host fornece um identificador estável e metadados confiáveis. |
 | `acc_request_human_approval` | Aguarda decisão humana no painel antes de prosseguir. |
 | `acc_list_agents` | Lista agentes e presença. |
