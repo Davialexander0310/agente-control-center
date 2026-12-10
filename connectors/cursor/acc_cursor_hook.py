@@ -118,13 +118,21 @@ def handle(payload: dict[str, Any]) -> None:
     agent_id, session_id = ensure_session(payload, state)
     external_id = payload.get("conversation_id") or payload.get("session_id")
 
-    if event in {"postToolUse", "postToolUseFailure"}:
+    if event == "sessionStart":
+        emit_event(agent_id, session_id, "session.started", "Sessão do Cursor iniciada", {
+            "composer_mode": str(payload.get("composer_mode") or "")[:40],
+            "is_background_agent": payload.get("is_background_agent") if isinstance(payload.get("is_background_agent"), bool) else None,
+            "source": "cursor-hook",
+        })
+
+    elif event in {"postToolUse", "postToolUseFailure"}:
         tool_name = payload.get("tool_name")
         if isinstance(tool_name, str):
             event_type = "tool.failed" if event == "postToolUseFailure" else "tool.completed"
             safe_payload = {
                 "tool_name": tool_name[:80],
                 "duration_ms": payload.get("duration") if isinstance(payload.get("duration"), (int, float)) else None,
+                "failure_type": str(payload.get("failure_type") or "")[:40] if event == "postToolUseFailure" else None,
                 "model": (payload.get("model") or payload.get("model_id") or "")[:120],
                 "source": "cursor-hook",
             }
@@ -145,6 +153,7 @@ def handle(payload: dict[str, Any]) -> None:
         emit_event(agent_id, session_id, "session.ended", "Sessão do Cursor encerrada", {
             "reason": str(reason)[:40],
             "duration_ms": payload.get("duration_ms") if isinstance(payload.get("duration_ms"), (int, float)) else None,
+            "is_background_agent": payload.get("is_background_agent") if isinstance(payload.get("is_background_agent"), bool) else None,
             "source": "cursor-hook",
         })
 
@@ -156,7 +165,7 @@ def handle(payload: dict[str, Any]) -> None:
                 "external_session_id": external_id,
                 "agent_id": agent_id,
                 "agent_name": AGENT_NAME,
-                "status": "completed" if status == "completed" else "unknown",
+                "status": "idle",
                 "last_activity_at": now_iso(),
             })
 
@@ -173,7 +182,7 @@ def main() -> int:
     except (OSError, ValueError, RuntimeError, urllib.error.URLError, json.JSONDecodeError) as exc:
         # Fail open: telemetry outages must never block the user's coding session.
         sys.stderr.write(f"[ACC Cursor hook] {exc}\n")
-        sys.stdout.write("{}\\n")
+        sys.stdout.write("{}\n")
         return 0
 
 
