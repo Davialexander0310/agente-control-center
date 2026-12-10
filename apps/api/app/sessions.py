@@ -59,24 +59,41 @@ def upsert_session(body: SessionUpsert, db: Session = Depends(get_db)) -> dict:
     values = {
         "agent_id": body.agent_id,
         "agent_name": body.agent_name,
-        "display_name": body.display_name,
-        "project_name": body.project_name,
-        "model": body.model,
         "status": body.status,
-        "started_at": body.started_at,
         "last_activity_at": body.last_activity_at,
-        "ended_at": body.ended_at,
     }
 
+    if "started_at" in body.model_fields_set and body.started_at is not None:
+        values["started_at"] = body.started_at
+
+    optional_fields = ("display_name", "project_name", "model")
+    for field in optional_fields:
+        if field in body.model_fields_set:
+            values[field] = getattr(body, field)
+
+    if "ended_at" in body.model_fields_set:
+        values["ended_at"] = body.ended_at
+    elif body.status == "completed":
+        values["ended_at"] = body.last_activity_at
+
+    usage_fields = (
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+    )
     if body.usage is not None:
-        values.update({
-            "input_tokens": body.usage.input_tokens,
-            "output_tokens": body.usage.output_tokens,
-            "cache_read_tokens": body.usage.cache_read_tokens,
-            "cache_write_tokens": body.usage.cache_write_tokens,
-        })
+        for field in usage_fields:
+            if field in body.usage.model_fields_set:
+                values[field] = getattr(body.usage, field)
 
     if session is None:
+        values.setdefault("started_at", body.last_activity_at)
+        for field in optional_fields:
+            values.setdefault(field, None)
+        values.setdefault("ended_at", None)
+        for field in usage_fields:
+            values.setdefault(field, None)
         session = models.AgentSession(
             id=str(uuid4()),
             provider=body.provider,
