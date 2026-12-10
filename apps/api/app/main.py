@@ -36,6 +36,23 @@ def ensure_agent_heartbeat_column() -> None:
 
 ensure_agent_heartbeat_column()
 
+
+def ensure_event_session_column() -> None:
+    """Add the optional session link to existing event tables without data loss."""
+    inspector = inspect(engine)
+    if "events" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("events")}
+    with engine.begin() as connection:
+        if "session_id" not in columns:
+            connection.execute(text("ALTER TABLE events ADD COLUMN session_id VARCHAR"))
+        connection.execute(
+            text("CREATE INDEX IF NOT EXISTS ix_events_session_id ON events (session_id)")
+        )
+
+
+ensure_event_session_column()
+
 for env_path in (
     Path(__file__).resolve().parents[1] / ".env",
     Path(__file__).resolve().parents[3] / ".env",
@@ -188,6 +205,19 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
     policy_reason = None
     broadcast_type = event_in.event_type
 
+    linked_session = None
+    if event_in.session_id:
+        linked_session = (
+            db.query(models.AgentSession)
+            .filter(
+                models.AgentSession.id == event_in.session_id,
+                models.AgentSession.agent_id == event_in.agent_id,
+            )
+            .first()
+        )
+        if linked_session is None:
+            raise HTTPException(status_code=404, detail="Session not found for this agent")
+
     if event_in.event_type == "approval.required":
         requires_human, policy_reason = evaluate_action_policy(
             title=event_in.title,
@@ -236,8 +266,14 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
         title=event_title,
         payload=enriched_payload,
         timestamp=event_in.timestamp,
+        session_id=event_in.session_id,
     )
     db.add(db_event)
+    if linked_session is not None:
+        current_activity = linked_session.last_activity_at
+        event_time = event_in.timestamp
+        if current_activity is None or event_time > current_activity:
+            linked_session.last_activity_at = event_time
 
     if event_in.event_type == "approval.required":
         approval_id = str(uuid4())
@@ -392,6 +428,7 @@ def list_events(limit: int = 50, db: Session = Depends(get_db)) -> list[dict]:
             "title": e.title,
             "payload": e.payload,
             "timestamp": e.timestamp.isoformat() if e.timestamp else None,
+            "session_id": e.session_id,
         }
         for e in events
     ]
