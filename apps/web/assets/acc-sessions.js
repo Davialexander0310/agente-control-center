@@ -1,7 +1,6 @@
 (function () {
   const endpoint = "/api/v1/sessions";
   let rows = [];
-  let selectedSessionId = "";
   let loading = false;
   let error = "";
 
@@ -84,7 +83,6 @@
   async function loadSessionEvents(sessionId) {
     const target = document.getElementById("acc-session-events");
     if (!target) return;
-    selectedSessionId = sessionId;
     target.style.display = "block";
     target.innerHTML = '<div class="text-3 mono">CARREGANDO LINHA DO TEMPO...</div>';
     try {
