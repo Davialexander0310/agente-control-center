@@ -31,7 +31,7 @@ flowchart LR
 - Registro de agentes, eventos e aprovações em SQLite.
 - Decisão humana de aprovações.
 - Atualizações de estado por WebSocket.
-- Gateway MCP universal para hosts de IA compatíveis, com descoberta automática de ferramentas.
+- Gateway MCP universal para hosts de IA compatíveis, com descoberta automática de ferramentas e registro de capacidades dos agentes.
 - SDK Python opcional para agentes que precisam de integração embutida no próprio código.
 - Presença do Windows Executor por heartbeat.
 - Fila persistente de tarefas com aprovação humana, execução e registro de resultados.
@@ -80,7 +80,7 @@ Na raiz do repositório, execute o script de validação:
 .\validate.ps1
 ```
 
-Ele roda os 20 testes da API e compila os conectores Python. Se Node.js estiver instalado, também verifica a sintaxe do JavaScript da tela Tarefas. As ações que dependem do Windows continuam exigindo teste integrado na máquina.
+Ele roda os 21 testes da API e compila os conectores Python. Se Node.js estiver instalado, também verifica a sintaxe do JavaScript da tela Tarefas. As ações que dependem do Windows continuam exigindo teste integrado na máquina.
 
 Para executar somente os testes da API:
 
