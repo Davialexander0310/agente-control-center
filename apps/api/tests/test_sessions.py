@@ -139,6 +139,88 @@ def test_invalid_usage_and_unknown_fields_are_rejected():
     ).status_code == 422
 
 
+def test_events_can_be_linked_to_session_and_listed_chronologically():
+    created = client.post("/api/v1/sessions", headers=HEADERS, json=session_payload())
+    assert created.status_code == 200
+    session = created.json()
+    session_id = session["id"]
+
+    first_event = client.post(
+        "/api/v1/events",
+        headers=HEADERS,
+        json={
+            "agent_id": "session-test-agent",
+            "agent_name": "Agente de teste",
+            "session_id": session_id,
+            "event_type": "task.started",
+            "title": "Iniciou implementação",
+            "timestamp": "2026-12-09T10:06:00Z",
+        },
+    )
+    second_event = client.post(
+        "/api/v1/events",
+        headers=HEADERS,
+        json={
+            "agent_id": "session-test-agent",
+            "agent_name": "Agente de teste",
+            "session_id": session_id,
+            "event_type": "task.completed",
+            "title": "Concluiu implementação",
+            "timestamp": "2026-12-09T10:08:00Z",
+        },
+    )
+
+    assert first_event.status_code == second_event.status_code == 201
+    assert first_event.json()["session_id"] == session_id
+
+    timeline = client.get(f"/api/v1/sessions/{session_id}/events", headers=HEADERS)
+    assert timeline.status_code == 200
+    assert [item["title"] for item in timeline.json()] == [
+        "Iniciou implementação",
+        "Concluiu implementação",
+    ]
+    assert all(item["session_id"] == session_id for item in timeline.json())
+
+    refreshed = client.get(f"/api/v1/sessions/{session_id}", headers=HEADERS)
+    assert refreshed.status_code == 200
+    assert refreshed.json()["last_activity_at"].startswith("2026-12-09T10:08:00")
+
+
+def test_event_cannot_be_linked_to_another_agents_session():
+    created = client.post("/api/v1/sessions", headers=HEADERS, json=session_payload())
+    session_id = created.json()["id"]
+
+    response = client.post(
+        "/api/v1/events",
+        headers=HEADERS,
+        json={
+            "agent_id": "different-agent",
+            "agent_name": "Outro agente",
+            "session_id": session_id,
+            "event_type": "task.started",
+            "title": "Evento não autorizado",
+        },
+    )
+    assert response.status_code == 404
+
+
+def test_events_without_session_remain_backward_compatible():
+    response = client.post(
+        "/api/v1/events",
+        headers=HEADERS,
+        json={
+            "agent_id": "legacy-event-agent",
+            "agent_name": "Agente legado",
+            "event_type": "task.started",
+            "title": "Evento sem sessão",
+        },
+    )
+    assert response.status_code == 201
+    listed = client.get("/api/v1/events", headers=HEADERS)
+    event = next(item for item in listed.json() if item["event_id"] == response.json()["event_id"])
+    assert event["session_id"] is None
+
+
 def test_get_missing_session_returns_404():
     response = client.get("/api/v1/sessions/missing", headers=HEADERS)
     assert response.status_code == 404
