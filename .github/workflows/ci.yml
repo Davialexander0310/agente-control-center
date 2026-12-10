@@ -29,7 +29,7 @@ jobs:
           python -m pip install -r ../../connectors/mcp-gateway/requirements.txt
 
       - name: Compile Python connectors
-        run: python -m compileall -q ../../connectors/python-sdk ../../connectors/pc-executor ../../connectors/mcp-gateway
+        run: python -m compileall -q ../../connectors/python-sdk ../../connectors/pc-executor ../../connectors/mcp-gateway ../../connectors/cursor
 
       - name: Smoke test MCP gateway imports
         env:
@@ -39,7 +39,7 @@ jobs:
       - name: Run Python SDK tests
         run: python -m pytest -v ../../connectors/python-sdk/tests
 
-      - name: Run pytest suite
+      - name: Run Cursor connector tests\n        run: python -m unittest discover -s ../../connectors/cursor/tests -v\n\n      - name: Run pytest suite
         env:
           ACC_API_KEY: test-secret-key-ci
         run: python -m pytest -v --ignore=tests/e2e
