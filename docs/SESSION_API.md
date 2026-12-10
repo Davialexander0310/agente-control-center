@@ -33,7 +33,7 @@ Exemplo:
 }
 ```
 
-Campos de utilização são contadores cumulativos informados pela fonte, não valores incrementais. Se `usage` não for enviado numa atualização, os valores previamente armazenados são preservados. Quando `usage` for enviado, somente os campos presentes são atualizados; campos omitidos permanecem como estavam. Para limpar um campo, envie-o explicitamente como `null`. O mesmo princípio de atualização parcial vale para `display_name`, `project_name`, `model`, `started_at` e `ended_at`.
+Campos de utilização são contadores cumulativos informados pela fonte, não valores incrementais. Se `usage` não for enviado numa atualização, os valores previamente armazenados são preservados. Quando `usage` for enviado, somente os campos presentes são atualizados; campos omitidos permanecem como estavam. Para limpar um campo, envie-o explicitamente como `null`. O mesmo princípio de atualização parcial vale para `display_name`, `project_name`, `model`, `started_at` e `ended_at`. Campos opcionais anuláveis podem ser limpos enviando `null`; `started_at` permanece sempre definido.
 
 ## Consultar sessões
 
