@@ -23,6 +23,7 @@ class Event(Base):
     title = Column(String, nullable=False)
     payload = Column(JSON, default=dict)
     timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    session_id = Column(String, nullable=True, index=True)
 
 class Approval(Base):
     __tablename__ = "approvals"
