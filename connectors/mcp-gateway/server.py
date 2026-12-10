@@ -35,6 +35,8 @@ mcp = MCPServer(
     instructions=(
         "Você está conectado ao Agent Control Center (ACC). "
         "Registre sua identidade com acc_register_agent antes de reportar atividade. "
+        "Quando o host fornecer um ID de sessão estável, use acc_report_session para atualizar a sessão; "
+        "não invente tokens nem metadados indisponíveis. "
         "Use acc_request_computer_action para solicitar ações locais; toda ação "
         "precisa de aprovação humana no painel. Nunca tente contornar aprovações."
     ),
