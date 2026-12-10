@@ -136,6 +136,30 @@ def test_dashboard_login_navigation_and_logout(acc_server):
             expect(page.locator("#viewContainer")).to_contain_text("Projeto E2E")
             expect(page.locator("#viewContainer")).to_contain_text("125")
 
+            event_payload = {
+                "agent_id": "browser-test-agent",
+                "agent_name": "Agente Browser",
+                "session_id": created_session["body"]["id"],
+                "event_type": "task.started",
+                "title": "Evento vinculado à sessão",
+                "timestamp": "2026-12-09T10:06:00Z"
+            }
+            created_event = page.evaluate(
+                """async (payload) => {
+                    const response = await fetch("/api/v1/events", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify(payload)
+                    });
+                    return {status: response.status, body: await response.json()};
+                }""",
+                event_payload,
+            )
+            assert created_event["status"] == 201
+            page.locator("[data-acc-session-events]").click()
+            expect(page.locator("#acc-session-events")).to_contain_text("Evento vinculado à sessão")
+
             page.locator("#sidebarNav").get_by_role("button", name="Tarefas").click()
             expect(page.locator("#topbarTitle")).to_have_text("TAREFAS")
             expect(page.locator("#acc-real-task-panel")).to_be_visible()
