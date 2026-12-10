@@ -38,20 +38,20 @@ class ACCClient:
         severity: str = "info",
         description: str | None = None,
         payload: dict[str, Any] | None = None,
+        session_id: str | None = None,
     ) -> dict:
-        return self._request(
-            "POST",
-            "/api/v1/events",
-            {
-                "agent_id": agent_id,
-                "agent_name": agent_name,
-                "event_type": event_type,
-                "severity": severity,
-                "title": title,
-                "description": description,
-                "payload": payload or {},
-            },
-        )
+        body = {
+            "agent_id": agent_id,
+            "agent_name": agent_name,
+            "event_type": event_type,
+            "severity": severity,
+            "title": title,
+            "description": description,
+            "payload": payload or {},
+        }
+        if session_id is not None:
+            body["session_id"] = session_id
+        return self._request("POST", "/api/v1/events", body)
 
     def heartbeat(
         self,
