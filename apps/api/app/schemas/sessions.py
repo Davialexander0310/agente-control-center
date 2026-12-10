@@ -27,7 +27,7 @@ class SessionUpsert(BaseModel):
     project_name: str | None = Field(default=None, max_length=160)
     model: str | None = Field(default=None, max_length=120)
     status: SessionStatus = "unknown"
-    started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    started_at: datetime | None = None
     last_activity_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     ended_at: datetime | None = None
     usage: SessionUsage | None = None
