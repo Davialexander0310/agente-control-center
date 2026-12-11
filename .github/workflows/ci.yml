@@ -34,7 +34,9 @@ jobs:
           node-version: "22"
 
       - name: Run OpenCode connector tests
-        run: node --test ../../connectors/opencode/tests/*.test.mjs
+        run: |
+          node --check ../../connectors/opencode/cosmos-acc.js
+          node --test ../../connectors/opencode/tests/*.test.mjs
 
       - name: Compile Python connectors
         run: python -m compileall -q ../../connectors/python-sdk ../../connectors/pc-executor ../../connectors/mcp-gateway ../../connectors/cursor
