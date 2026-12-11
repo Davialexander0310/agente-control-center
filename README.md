@@ -105,6 +105,7 @@ python -m pytest -v
 - [Conectando um agente Python pelo SDK](connectors/python-sdk/README.md)
 - [Direção do produto](docs/PRODUCT_DIRECTION.md)
 - [Integrações locais gratuitas](docs/FREE_LOCAL_INTEGRATIONS.md)
+- [Checklist de validação no Windows](docs/WINDOWS_VALIDATION_CHECKLIST.md)
 - [Roadmap de implementação](docs/ROADMAP.md)
 - [Contrato da API de sessões](docs/SESSION_API.md)
 
