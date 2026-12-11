@@ -110,10 +110,6 @@ export function createCosmosReporter({
         title: "Sessão OpenCode encerrada",
         severity: "info",
       },
-      "session.renamed": {
-        status: null,
-        eventType: null,
-      },
     }[event.type];
 
     if (!lifecycle) return;
@@ -134,7 +130,7 @@ export function createCosmosReporter({
       external_session_id: info.id,
       agent_id: AGENT_ID,
       agent_name: "OpenCode",
-      status: lifecycle.status || "idle",
+      status: lifecycle.status,
       last_activity_at: timestamp,
     };
 
