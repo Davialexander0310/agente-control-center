@@ -248,3 +248,34 @@ def test_event_ingestion_is_idempotent_for_same_source_event_id():
 def test_get_missing_session_returns_404():
     response = client.get("/api/v1/sessions/missing", headers=HEADERS)
     assert response.status_code == 404
+
+def test_metadata_only_upsert_preserves_existing_status_and_updates_usage():
+    created = client.post(
+        "/api/v1/sessions",
+        headers=HEADERS,
+        json=session_payload(status="active"),
+    )
+    session_id = created.json()["id"]
+
+    metadata_update = {
+        "provider": "custom-agent",
+        "external_session_id": "session-123",
+        "agent_id": "session-test-agent",
+        "agent_name": "Agente de teste",
+        "last_activity_at": "2026-12-09T10:06:00Z",
+        "model": "provider/model-new",
+        "usage": {"input_tokens": 2400, "output_tokens": 700},
+    }
+    updated = client.post(
+        "/api/v1/sessions",
+        headers=HEADERS,
+        json=metadata_update,
+    )
+
+    assert updated.status_code == 200
+    assert updated.json()["id"] == session_id
+    assert updated.json()["status"] == "active"
+    assert updated.json()["model"] == "provider/model-new"
+    assert updated.json()["usage"]["input_tokens"] == 2400
+    assert updated.json()["usage"]["output_tokens"] == 700
+    assert updated.json()["usage"]["cache_read_tokens"] == 500
