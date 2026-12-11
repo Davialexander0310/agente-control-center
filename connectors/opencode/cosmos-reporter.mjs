@@ -1,4 +1,6 @@
 const DEFAULT_API_URL = "http://127.0.0.1:8000";
+const AGENT_ID = "opencode";
+const MAX_SEEN_EVENTS = 1000;
 
 function isoFromMilliseconds(value, fallback) {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback.toISOString();
@@ -12,19 +14,15 @@ function projectLabel(directory) {
   return parts.length ? parts[parts.length - 1].slice(0, 160) : null;
 }
 
-function sessionInfo(event) {
+function eventSession(event) {
   const data = event?.data && typeof event.data === "object" ? event.data : {};
-  const candidate = data.info || data.session || data;
-  const id = candidate.id || candidate.sessionID || candidate.sessionId ||
-    data.sessionID || data.sessionId;
-
+  const id = data.sessionID || data.sessionId || data.id;
   if (typeof id !== "string" || !id.trim()) return null;
 
-  const createdAt = candidate.time?.created;
   return {
     id: id.slice(0, 255),
-    title: typeof candidate.title === "string" ? candidate.title.slice(0, 160) : null,
-    startedAt: createdAt ? isoFromMilliseconds(createdAt, new Date()) : null,
+    title: typeof data.title === "string" ? data.title.slice(0, 160) : null,
+    directory: data.location?.directory || event.location?.directory || null,
   };
 }
 
@@ -37,6 +35,8 @@ export function createCosmosReporter({
   logger = console,
 } = {}) {
   const baseUrl = apiUrl.replace(/\/$/, "");
+  const seenEvents = new Set();
+  const projectBySession = new Map();
 
   async function post(path, body) {
     if (!apiKey) {
@@ -67,69 +67,107 @@ export function createCosmosReporter({
 
   return async function handleOpenCodeEvent(event) {
     if (!event || typeof event.type !== "string") return;
+    if (typeof event.id === "string" && seenEvents.has(event.id)) return;
 
     const lifecycle = {
       "session.created": {
-        status: "active",
+        status: "idle",
         eventType: "session.started",
-        title: "Sessão OpenCode iniciada",
+        title: "Sessão OpenCode criada",
+        severity: "info",
+      },
+      "session.execution.started": {
+        status: "active",
+        eventType: "task.started",
+        title: "OpenCode iniciou uma execução",
+        severity: "info",
+      },
+      "session.execution.succeeded": {
+        status: "idle",
+        eventType: "task.completed",
+        title: "OpenCode concluiu uma execução",
+        severity: "info",
+      },
+      "session.execution.failed": {
+        status: "idle",
+        eventType: "error.raised",
+        title: "Execução OpenCode falhou",
+        severity: "warning",
+      },
+      "session.execution.interrupted": {
+        status: "idle",
+        eventType: "error.raised",
+        title: "Execução OpenCode foi interrompida",
+        severity: "warning",
       },
       "session.idle": {
         status: "idle",
         eventType: null,
-        title: "Sessão OpenCode ociosa",
       },
       "session.deleted": {
         status: "completed",
         eventType: "session.ended",
         title: "Sessão OpenCode encerrada",
+        severity: "info",
       },
-      "session.execution.failed": {
-        status: "idle",
-        eventType: "error.raised",
-        severity: "warning",
-        title: "Execução OpenCode falhou",
-      },
-      "session.execution.interrupted": {
-        status: "idle",
-        eventType: "error.raised",
-        severity: "warning",
-        title: "Execução OpenCode interrompida",
+      "session.renamed": {
+        status: null,
+        eventType: null,
       },
     }[event.type];
 
     if (!lifecycle) return;
 
-    const info = sessionInfo(event);
+    const info = eventSession(event);
     if (!info) return;
 
     const now = clock();
     const timestamp = isoFromMilliseconds(event.created, now);
-    const agentId = "opencode-" + info.id.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 110);
+    const projectName = projectLabel(info.directory) ||
+      projectBySession.get(info.id) ||
+      projectLabel(directory);
 
-    const session = await post("/api/v1/sessions", {
+    if (info.directory) projectBySession.set(info.id, projectLabel(info.directory));
+
+    const sessionBody = {
       provider: "opencode",
       external_session_id: info.id,
-      agent_id: agentId,
+      agent_id: AGENT_ID,
       agent_name: "OpenCode",
-      display_name: info.title || "Sessão OpenCode",
-      project_name: projectLabel(directory),
-      status: lifecycle.status,
-      started_at: info.startedAt || timestamp,
+      status: lifecycle.status || "idle",
       last_activity_at: timestamp,
-      ended_at: lifecycle.status === "completed" ? timestamp : null,
-    });
+    };
 
-    if (!lifecycle.eventType || !session || typeof session.id !== "string") return;
+    if (info.title) sessionBody.display_name = info.title;
+    else if (lifecycle.title) sessionBody.display_name = lifecycle.title;
+    if (projectName) sessionBody.project_name = projectName;
 
-    await post("/api/v1/events", {
-      agent_id: agentId,
-      agent_name: "OpenCode",
-      event_type: lifecycle.eventType,
-      severity: lifecycle.severity || "info",
-      title: lifecycle.title,
-      timestamp,
-      session_id: session.id,
-    });
+    if (event.type === "session.created") sessionBody.started_at = timestamp;
+    if (lifecycle.status === "completed") sessionBody.ended_at = timestamp;
+
+    const session = await post("/api/v1/sessions", sessionBody);
+    if (!session || typeof session.id !== "string") return;
+
+    if (lifecycle.eventType) {
+      await post("/api/v1/events", {
+        agent_id: AGENT_ID,
+        agent_name: "OpenCode",
+        event_type: lifecycle.eventType,
+        severity: lifecycle.severity || "info",
+        title: lifecycle.title || "Atualização da sessão OpenCode",
+        timestamp,
+        session_id: session.id,
+      });
+    }
+
+    if (typeof event.id === "string") {
+      seenEvents.add(event.id);
+      if (seenEvents.size > MAX_SEEN_EVENTS) {
+        const oldest = seenEvents.values().next().value;
+        if (oldest) seenEvents.delete(oldest);
+      }
+    }
+
+    if (lifecycle.status === "completed") projectBySession.delete(info.id);
   };
 }
