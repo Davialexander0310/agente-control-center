@@ -16,3 +16,10 @@ body,body.mode-desktop .device-chassis,body.mode-desktop .app-shell{background-c
 /* Deixa o campo estelar aparecer nos espaços de trabalho sem afetar a legibilidade dos cartões */
 body.mode-desktop .main-area,body.mode-desktop .view-container{background-color:transparent}
 body.mode-desktop .view-container{background-image:radial-gradient(circle at 20% 22%,#ffffff18 0 .7px,transparent 1.4px),radial-gradient(circle at 77% 58%,#ffffff15 0 .7px,transparent 1.4px);background-size:227px 199px,313px 271px}
+
+/* Imagens originais do pacote enviado: sem avatares/ícones substitutos */
+.cosmos-brand-image{object-fit:contain;background:#050608;border-radius:8px}
+.cosmos-orb{overflow:hidden;background:#050608;box-shadow:none;border-radius:50%;width:76px;height:76px;flex:0 0 76px;display:flex;align-items:center;justify-content:center}
+.cosmos-orb:after{display:none}
+.cosmos-orb img{display:block;width:100%;height:100%;object-fit:contain;border-radius:50%}
+.cosmos-orb span{display:none}
