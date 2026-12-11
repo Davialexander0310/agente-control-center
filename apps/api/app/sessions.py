@@ -59,9 +59,10 @@ def upsert_session(body: SessionUpsert, db: Session = Depends(get_db)) -> dict:
     values = {
         "agent_id": body.agent_id,
         "agent_name": body.agent_name,
-        "status": body.status,
         "last_activity_at": body.last_activity_at,
     }
+    if "status" in body.model_fields_set and body.status is not None:
+        values["status"] = body.status
 
     if "started_at" in body.model_fields_set and body.started_at is not None:
         values["started_at"] = body.started_at
@@ -88,6 +89,7 @@ def upsert_session(body: SessionUpsert, db: Session = Depends(get_db)) -> dict:
                 values[field] = getattr(body.usage, field)
 
     if session is None:
+        values.setdefault("status", "unknown")
         values.setdefault("started_at", body.last_activity_at)
         for field in optional_fields:
             values.setdefault(field, None)
