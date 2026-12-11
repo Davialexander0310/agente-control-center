@@ -272,9 +272,9 @@ test("execution lifecycle labels are precise and do not overwrite the session ti
   assert.equal(calls[0].body.display_name, "Revisar API");
   assert.equal(calls[1].body.display_name, undefined);
   assert.equal(calls[2].body.display_name, undefined);
-  assert.equal(calls[3].body.title, "Sess\u00e3o OpenCode criada");
-  assert.equal(calls[5].body.title, "Ciclo de execu\u00e7\u00e3o OpenCode iniciado");
-  assert.equal(calls[7].body.title, "Ciclo de execu\u00e7\u00e3o OpenCode conclu\u00eddo");
+  assert.equal(calls[1].body.title, "Sess\u00e3o OpenCode criada");
+  assert.equal(calls[3].body.title, "Ciclo de execu\u00e7\u00e3o OpenCode iniciado");
+  assert.equal(calls[5].body.title, "Ciclo de execu\u00e7\u00e3o OpenCode conclu\u00eddo");
 });
 
 test("separate execution cycles in one session are all preserved", async () => {
