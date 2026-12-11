@@ -63,8 +63,17 @@ def test_local_model_discovery_normalizes_local_runtimes(monkeypatch):
 
 
 def test_local_model_discovery_reports_offline_without_failing(monkeypatch):
-    monkeypatch.setattr(integrations, "_get_json", lambda _url: None)
+    requested_urls = []
+
+    def fake_get_json(url):
+        requested_urls.append(url)
+        return None
+
+    monkeypatch.setattr(integrations, "_get_json", fake_get_json)
     response = client.get("/api/v1/integrations/local-models", headers=HEADERS)
 
     assert response.status_code == 200
     assert all(item["status"] == "offline" for item in response.json()["providers"])
+    assert requested_urls
+    assert all(url.startswith("http://127.0.0.1:") for url in requested_urls)
+    assert all("/api/" in url or "/v1/models" in url for url in requested_urls)
