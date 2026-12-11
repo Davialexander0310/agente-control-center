@@ -145,7 +145,7 @@ export function createCosmosReporter({
     if (!session || typeof session.id !== "string") return;
 
     if (lifecycle.eventType) {
-      await post("/api/v1/events", {
+      const accepted = await post("/api/v1/events", {
         agent_id: AGENT_ID,
         agent_name: "OpenCode",
         event_type: lifecycle.eventType,
@@ -154,6 +154,7 @@ export function createCosmosReporter({
         timestamp,
         session_id: session.id,
       });
+      if (!accepted) return;
     }
 
     if (typeof event.id === "string") {
