@@ -38,6 +38,7 @@ def session_payload(**overrides):
         "usage": {
             "input_tokens": 1200,
             "output_tokens": 300,
+            "reasoning_tokens": 40,
             "cache_read_tokens": 500,
             "cache_write_tokens": 100,
         },
@@ -59,6 +60,7 @@ def test_create_and_list_session_with_usage():
     assert created["project_name"] == "Projeto ACC"
     assert created["usage"]["input_tokens"] == 1200
     assert created["usage"]["output_tokens"] == 300
+    assert created["usage"]["reasoning_tokens"] == 40
 
     listed = client.get("/api/v1/sessions", headers=HEADERS)
     assert listed.status_code == 200
@@ -294,4 +296,5 @@ def test_metadata_only_upsert_preserves_existing_status_and_updates_usage():
     assert updated.json()["model"] == "provider/model-new"
     assert updated.json()["usage"]["input_tokens"] == 2400
     assert updated.json()["usage"]["output_tokens"] == 700
+    assert updated.json()["usage"]["reasoning_tokens"] == 40
     assert updated.json()["usage"]["cache_read_tokens"] == 500
