@@ -1,6 +1,6 @@
 # Integrações locais gratuitas
 
-O COSMOS pode consultar runtimes de modelos locais sem assinatura, chave de API ou envio de prompts. A página **Integrações → Modelos locais** verifica três endpoints conhecidos, somente em loopback:
+O COSMOS pode consultar runtimes de modelos locais sem assinatura, chave de API externa do provedor ou envio de prompts. A página **Integrações → Modelos locais** verifica três endpoints conhecidos, somente em loopback:
 
 | Runtime | Endereço consultado | Informação |
 |---|---|---|
@@ -11,7 +11,7 @@ O COSMOS pode consultar runtimes de modelos locais sem assinatura, chave de API 
 ## Ollama
 
 1. Instale o Ollama pelo site oficial: https://ollama.com/
-2. Baixe um modelo que caiba no hardware disponível.
+2. Baixe um modelo pequeno e quantizado que caiba no hardware disponível. Modelos maiores podem exigir mais memória e processamento do que um notebook comum oferece.
 3. Inicie o Ollama. O serviço local normalmente responde na porta 11434.
 4. Abra o COSMOS e acesse **Integrações → Modelos locais**.
 5. Clique em **Atualizar**.
@@ -31,7 +31,7 @@ A API /v1/models informa os identificadores anunciados pelo servidor. Ela não g
 
 Inicie um servidor local com a API compatível com OpenAI na porta padrão 8080. O COSMOS consulta apenas /v1/models.
 
-## Privacidade e limites
+O painel COSMOS continua exigindo o login local normal do próprio sistema. A ausência de chave citada aqui significa que os runtimes locais não precisam de uma chave de API comercial.\n\n## Privacidade e limites
 
 - Todas as consultas são feitas para 127.0.0.1; o COSMOS não consulta hosts remotos.
 - Redirecionamentos HTTP são recusados.
