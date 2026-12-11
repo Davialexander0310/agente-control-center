@@ -41,7 +41,11 @@ flowchart LR
 - Catálogo central de ações do Executor, consultado pela interface e validado pelo backend e pelo processo local.
 - Interface web com alertas, histórico e controle por voz quando o navegador oferece suporte.
 
-## Integrações gratuitas\n\nConsulte [Integrações locais gratuitas](docs/FREE_LOCAL_INTEGRATIONS.md) para configurar runtimes locais. O gateway MCP é opcional e funciona apenas com hosts que suportem o protocolo; ele não torna gratuito um serviço de IA que seja pago.\n\n## Segurança e acesso
+## Integrações gratuitas
+
+Consulte [Integrações locais gratuitas](docs/FREE_LOCAL_INTEGRATIONS.md) para configurar runtimes locais. O gateway MCP é opcional e funciona apenas com hosts que suportem o protocolo; ele não torna gratuito um serviço de IA que seja pago.
+
+## Segurança e acesso
 
 - A API exige X-API-Key nas integrações e rotas privadas.
 - O painel troca a chave por uma sessão temporária em cookie HttpOnly e SameSite=Strict.
@@ -99,7 +103,8 @@ python -m pytest -v
 - [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)
 - [Gateway MCP universal](connectors/mcp-gateway/README.md)
 - [Conectando um agente Python pelo SDK](connectors/python-sdk/README.md)
-- [Direção do produto](docs/PRODUCT_DIRECTION.md)\n- [Integrações locais gratuitas](docs/FREE_LOCAL_INTEGRATIONS.md)
+- [Direção do produto](docs/PRODUCT_DIRECTION.md)
+- [Integrações locais gratuitas](docs/FREE_LOCAL_INTEGRATIONS.md)
 - [Roadmap de implementação](docs/ROADMAP.md)
 - [Contrato da API de sessões](docs/SESSION_API.md)
 
