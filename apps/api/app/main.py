@@ -53,6 +53,21 @@ def ensure_event_session_column() -> None:
 
 ensure_event_session_column()
 
+def ensure_session_usage_columns() -> None:
+    """Add newly reported token categories to existing session databases."""
+    inspector = inspect(engine)
+    if "agent_sessions" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("agent_sessions")}
+    with engine.begin() as connection:
+        if "reasoning_tokens" not in columns:
+            connection.execute(
+                text("ALTER TABLE agent_sessions ADD COLUMN reasoning_tokens INTEGER")
+            )
+
+
+ensure_session_usage_columns()
+
 for env_path in (
     Path(__file__).resolve().parents[1] / ".env",
     Path(__file__).resolve().parents[3] / ".env",
