@@ -1,59 +1,69 @@
-# Direção do produto ACC
+# COSMOS — direção do produto
 
 ## Posicionamento
 
-**ACC — AI Agent Control Center** é uma camada local e independente de fornecedor para acompanhar sessões de agentes de IA, registrar atividades e apoiar decisões de governança.
+**COSMOS é uma central local-first para observar e organizar agentes de IA, com foco em ferramentas gratuitas e execução local.** O núcleo não depende de um modelo, fornecedor, assinatura ou API paga.
 
-O ACC não exige Claude Code, Cursor, Codex, Gemini ou qualquer outro produto específico. Hosts compatíveis podem se conectar por MCP; outros podem usar HTTP ou um conector dedicado.
+O COSMOS não é, nesta fase, um orquestrador autônomo. Ele reúne sinais que os hosts realmente disponibilizam, apresenta sessões e atividades reportadas e distingue claramente inventário de modelos, atividade reportada e execução observada.
 
-## Problema que queremos resolver
+## Regra de custo zero
 
-Quem utiliza diferentes agentes e ferramentas perde visibilidade sobre:
-- quais sessões estão em execução;
-- em quais projetos estão trabalhando;
-- quais atividades foram reportadas;
-- quais decisões de aprovação foram tomadas;
-- quanto uso foi reportado por sessão, quando a fonte disponibiliza essa informação.
+- Nenhuma funcionalidade central exige assinatura ou chave de API paga.
+- Priorizar modelos executados localmente, como Ollama, LM Studio e servidores compatíveis com a API OpenAI.
+- Integrações remotas só entram quando existe uma modalidade gratuita utilizável, com seus limites documentados.
+- O COSMOS não deve exigir que o usuário forneça uma chave de cobrança para funcionar.
+- Um host gratuito pode ter limites de uso, hardware ou disponibilidade. O COSMOS não promete uso ilimitado.
+- Não enviar prompts, arquivos ou transcrições para o COSMOS por padrão.
 
-A proposta é oferecer uma visão local unificada, histórico e políticas claras, sem obrigar o usuário a migrar de agente.
+## Problema
 
-## Três pilares
+Quem utiliza diferentes ferramentas de IA perde visibilidade sobre quais agentes estão ativos, em que projetos trabalham, quais atividades foram reportadas e quais decisões foram registradas. O COSMOS deve oferecer uma visão local unificada sem obrigar o usuário a trocar de agente.
 
-1. **Visibilidade:** sessões, projetos, estado e atividade.
-2. **Governança e auditoria:** políticas, pedidos de aprovação e histórico das decisões.
-3. **Utilização:** métricas de tokens e estimativas, sempre identificando a origem e a incerteza dos dados.
+## Pilares
 
-## Limites de segurança e confiança
+1. **Descoberta local:** identificar runtimes e modelos disponíveis no computador.
+2. **Observabilidade:** registrar sessões, estados e atividades fornecidos por conectores.
+3. **Histórico e transparência:** preservar eventos e mostrar sua origem e nível de confiança.
+4. **Governança:** registrar pedidos de aprovação e integrar controles somente quando o host oferecer um ponto real de autorização.
+5. **Privacidade:** armazenar localmente e minimizar os dados coletados.
 
-O ACC deve distinguir:
-- atividade observada por um mecanismo do host;
-- atividade reportada voluntariamente pelo agente;
-- atividade executada por um conector controlado pelo ACC;
-- decisão de aprovação registrada no ACC.
+## Tipos de informação
 
-Receber um evento não prova que o agente reportou todas as ações. Uma decisão de aprovação no ACC não impede, por si só, que um host externo execute uma ação por outro caminho. Bloqueio efetivo exige integração com um ponto confiável de autorização ou execução.
+A interface deve distinguir explicitamente:
+- **Runtime detectado:** serviço local respondeu a uma consulta de saúde/inventário.
+- **Modelo disponível:** runtime anunciou um modelo instalado ou servido.
+- **Modelo carregado:** runtime informou que o modelo está na memória.
+- **Sessão reportada:** conector ou host enviou metadados de uma sessão.
+- **Atividade reportada:** conector ou agente enviou um evento.
+- **Execução observada:** integração confiável observou diretamente uma execução.
+- **Aprovação registrada:** o operador tomou uma decisão no COSMOS.
 
-## Estratégia de integração
+Um runtime local ativo não prova que exista um agente ativo. Um modelo listado não prova que esteja carregado. Um evento reportado não prova que todas as ações foram observadas.
 
-- Manter MCP como um caminho de integração genérico, não como requisito universal.
-- Manter HTTP e SDK como alternativas.
-- Definir um contrato comum de sessão e atividade.
-- Implementar conectores por capacidade comprovada, sem presumir que todos os hosts oferecem os mesmos eventos.
-- Permitir que o ACC funcione vazio, sem agente instalado, com estados vazios claros e documentação para conectar ferramentas.
+## Integrações gratuitas iniciais
 
-## Fora do foco imediato
+- **Ollama:** descoberta de modelos instalados e modelos carregados pela API local.
+- **LM Studio:** descoberta de modelos anunciados pelo endpoint local compatível com OpenAI.
+- **llama.cpp server:** descoberta de modelos anunciados pelo endpoint local compatível com OpenAI.
+- **MCP:** caminho genérico para hosts gratuitos que suportem o protocolo.
+- **Cursor Hooks:** conector opcional; não é requisito do COSMOS e não pressupõe plano pago.
+
+As integrações de runtime local são somente leitura. Não enviam prompts, não iniciam inferência e não controlam modelos.
+
+## Fora do escopo imediato
 
 - Orquestração multiagente autônoma.
 - Execução arbitrária de comandos no computador.
 - Aplicativo móvel nativo.
-- Integrações específicas para todos os provedores ao mesmo tempo.
-- Promessas de bloqueio universal de ações.
+- Dependência de Claude Code, Cursor pago, Codex pago, API paga ou assinatura.
+- Bloqueio universal de ações em hosts sem mecanismo confiável de autorização.
+- Cálculo de custo quando a fonte não fornece uso e tabela de preços aplicável.
 
 ## Sequência de evolução
 
-1. Contrato comum e armazenamento de sessões.
-2. Interface para visualizar sessões reais e sua origem.
-3. Linha do tempo de atividades com nível de confiança.
-4. Políticas e aprovações conectadas a mecanismos de autorização reais.
-5. Utilização e estimativas por sessão.
-6. Novos conectores conforme suporte e demanda.
+1. Descoberta de runtimes locais gratuitos.
+2. Sessões reais por conectores e MCP.
+3. Linha do tempo com origem e confiabilidade.
+4. Instalação simples e documentação de integrações gratuitas.
+5. Métricas de uso somente quando fornecidas pela fonte.
+6. Permissões por integração, sem prometer bloqueio inexistente.
