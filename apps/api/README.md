@@ -38,3 +38,13 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 Configure ACC_API_KEY no ambiente do agente com a mesma chave definida no servidor. O SDK Python também aceita api_key explicitamente no construtor.
 
 As rotas de agentes, eventos, aprovações e políticas exigem autenticação. A chave não deve ser embutida em código-fonte distribuído.
+
+## Descoberta de modelos locais
+
+O endpoint autenticado GET /api/v1/integrations/local-models consulta somente serviços no endereço 127.0.0.1:
+
+- Ollama: porta 11434, endpoints /api/tags e /api/ps.
+- LM Studio: porta 1234, endpoint /v1/models.
+- llama.cpp server: porta 8080, endpoint /v1/models.
+
+A consulta é somente leitura. O backend não envia prompts, não inicia inferência e não altera os runtimes. Os timeouts são curtos, respostas acima de 1 MB são descartadas e redirecionamentos HTTP não são seguidos. Um runtime detectado ou modelo listado não representa uma sessão de agente. Tokens e custos não são estimados quando a fonte não fornece dados.
