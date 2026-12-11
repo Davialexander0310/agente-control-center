@@ -23,3 +23,17 @@ body.mode-desktop .view-container{background-image:radial-gradient(circle at 20%
 .cosmos-orb:after{display:none}
 .cosmos-orb img{display:block;width:100%;height:100%;object-fit:contain;border-radius:50%}
 .cosmos-orb span{display:none}
+
+/* Integrações locais gratuitas */
+.cosmos-local-models{margin-top:18px}
+.cosmos-local-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:14px}
+.cosmos-local-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cosmos-local-card{min-width:0;padding:16px;border:1px solid var(--border);background:rgba(11,13,18,.94)}
+.cosmos-local-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.cosmos-local-model-list,.cosmos-local-running{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.cosmos-local-model{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12px}
+.cosmos-local-model:last-child{border-bottom:0}
+.cosmos-local-model strong{overflow-wrap:anywhere}
+.cosmos-local-model span{text-align:right;font-size:11px}
+.cosmos-local-note{margin-top:14px;padding:12px 14px;border:1px solid var(--border);color:var(--text-2);font-size:12px;line-height:1.6}
+@media(max-width:900px){.cosmos-local-grid{grid-template-columns:1fr}.cosmos-local-toolbar{align-items:flex-start;flex-direction:column}}
