@@ -56,9 +56,8 @@ function sessionMetadata(snapshot) {
     const cacheWrite = nonNegativeNumber(tokens.cache?.write);
 
     if (input !== undefined) usage.input_tokens = input;
-    if (output !== undefined || reasoning !== undefined) {
-      usage.output_tokens = (output || 0) + (reasoning || 0);
-    }
+    if (output !== undefined) usage.output_tokens = output;
+    if (reasoning !== undefined) usage.reasoning_tokens = reasoning;
     if (cacheRead !== undefined) usage.cache_read_tokens = cacheRead;
     if (cacheWrite !== undefined) usage.cache_write_tokens = cacheWrite;
     if (Object.keys(usage).length) result.usage = usage;
