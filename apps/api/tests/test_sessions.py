@@ -249,6 +249,22 @@ def test_get_missing_session_returns_404():
     response = client.get("/api/v1/sessions/missing", headers=HEADERS)
     assert response.status_code == 404
 
+def test_opencode_display_name_repairs_cp437_mojibake_on_ingest():
+    response = client.post(
+        "/api/v1/sessions",
+        headers=HEADERS,
+        json=session_payload(
+            provider="opencode",
+            external_session_id="opencode-mojibake-session",
+            agent_id="session-test-opencode",
+            display_name="Sess\\u251c\\u00fao OpenCode",
+        ),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "Sess\\u00e3o OpenCode"
+
+
 def test_metadata_only_upsert_preserves_existing_status_and_updates_usage():
     created = client.post(
         "/api/v1/sessions",
