@@ -12,3 +12,7 @@ body,body.mode-desktop .device-chassis,body.mode-desktop .app-shell{background-c
 .brand-name{letter-spacing:.14em;color:#F4F6FA}
 .brand-sub{letter-spacing:.12em;color:#78839B}
 .cosmos-orb{background-color:#11151D}
+
+/* Deixa o campo estelar aparecer nos espaços de trabalho sem afetar a legibilidade dos cartões */
+body.mode-desktop .main-area,body.mode-desktop .view-container{background-color:transparent}
+body.mode-desktop .view-container{background-image:radial-gradient(circle at 20% 22%,#ffffff18 0 .7px,transparent 1.4px),radial-gradient(circle at 77% 58%,#ffffff15 0 .7px,transparent 1.4px);background-size:227px 199px,313px 271px}
