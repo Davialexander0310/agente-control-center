@@ -13,7 +13,7 @@ function setup(fetchImpl, overrides = {}) {
       calls.push({ url, options, body: JSON.parse(options.body) });
       return fetchImpl(url, options);
     },
-    clock: () => new Date("2026-12-11T12:00:00.000Z"),
+    clock: () => new Date("2026-12-12T12:00:00.000Z"),
     logger: { warn: (...args) => warnings.push(args) },
     ...overrides,
   });
@@ -53,7 +53,7 @@ test("V2 session.created uses sessionID and emits session.started", async () => 
   assert.equal(calls[0].body.agent_id, "opencode");
   assert.equal(calls[0].body.project_name, "projeto-demo");
   assert.equal(calls[0].body.status, "idle");
-  assert.equal(calls[0].body.started_at, "2026-12-11T12:00:00.000Z");
+  assert.equal(calls[0].body.started_at, "2026-12-12T12:00:00.000Z");
   assert.equal(calls[1].body.event_type, "session.started");
   assert.equal(calls[1].body.session_id, "cosmos-session-1");
   assert.equal(calls[0].options.headers["X-API-Key"], "test-only-secret");
@@ -154,7 +154,7 @@ test("session.deleted marks the session completed and records ended_at", async (
   });
 
   assert.equal(calls[0].body.status, "completed");
-  assert.equal(calls[0].body.ended_at, "2026-12-11T12:00:05.000Z");
+  assert.equal(calls[0].body.ended_at, "2026-12-12T12:00:05.000Z");
   assert.equal(calls[1].body.event_type, "session.ended");
 });
 
