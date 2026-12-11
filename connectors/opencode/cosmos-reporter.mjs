@@ -76,7 +76,7 @@ export function createCosmosReporter({
   clock = () => new Date(),
   logger = console,
 } = {}) {
-  const baseUrl = apiUrl.replace(/\\/$/, "");
+  const baseUrl = apiUrl.replace(/\/$/, "");
   const seenEvents = new Set();
   const projectBySession = new Map();
 
