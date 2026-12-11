@@ -53,9 +53,12 @@ async function send(path, body) {
     });
     if (!response.ok) {
       console.warn("[COSMOS] API respondeu", response.status, "ao registrar evento.");
+      return null;
     }
+    return await response.json().catch(() => null);
   } catch (error) {
     console.warn("[COSMOS] Não foi possível comunicar com o núcleo:", error.message);
+    return null;
   }
 }
 
@@ -78,7 +81,7 @@ export const CosmosACCPlugin = async ({ directory }) => ({
     const agentId = "opencode-" + info.id.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 110);
     const project = projectLabel(directory || info.directory);
 
-    await send("/api/v1/sessions", {
+    const session = await send("/api/v1/sessions", {
       provider: "opencode",
       external_session_id: info.id,
       agent_id: agentId,
@@ -98,6 +101,7 @@ export const CosmosACCPlugin = async ({ directory }) => ({
       severity: event.type === "session.error" ? "warning" : "info",
       title: lifecycle.title,
       timestamp: now,
+      session_id: session && typeof session.id === "string" ? session.id : null,
     });
   },
 });
