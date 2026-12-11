@@ -1,44 +1,44 @@
-# Roadmap do ACC
+# Roadmap do COSMOS
 
-Este roadmap acompanha a direção local-first e independente de fornecedor. Os itens concluídos nesta branch ainda dependem da integração/merge da PR para fazerem parte da branch-base.
+Este roadmap segue a direção gratuita, local-first e independente de fornecedor. Recursos que dependem de uma ferramenta externa só serão considerados concluídos depois de observados em um ambiente real.
 
-## Entregue nesta etapa
+## Base já existente no repositório
 
-- [x] Direção do produto e limites de confiança documentados.
-- [x] Skill de desenvolvimento e instruções do repositório.
-- [x] Contrato comum de sessões independente de fornecedor.
-- [x] Persistência SQLite e API autenticada para registrar, atualizar e consultar sessões.
-- [x] Métricas cumulativas de tokens opcionais, sem estimar cobranças automaticamente.
-- [x] Integração do contrato no Python SDK.
-- [x] Ferramenta MCP opcional para reportar sessões.
-- [x] Área de sessões no painel com filtros e estado vazio.
-- [x] Testes automatizados de API, SDK e navegador.
-- [x] Associação opcional e validada de eventos a sessões, com linha do tempo cronológica na API e no painel.
-- [x] CI separada para testes de API/SDK e browser.
+- [x] Identidade visual COSMOS e catálogo de orquestradores como identidade de produto.
+- [x] API autenticada, sessão web e armazenamento SQLite.
+- [x] Contrato de sessões independente de fornecedor.
+- [x] Linha do tempo de eventos associáveis a sessões.
+- [x] SDK Python e gateway MCP opcionais.
+- [x] Conector opcional de hooks do Cursor.
+- [x] Fila supervisionada de tarefas e executor Windows com catálogo limitado.
+- [x] Descoberta somente leitura de Ollama, LM Studio e llama.cpp server em loopback.
+- [x] Página de inventário de modelos locais no painel.
+- [x] Diretriz de produto gratuita e documentação de privacidade.
 
-## Próxima etapa
+## Próximas etapas
 
-1. **Conector Cursor Hooks (primeiro host):** implementado nesta branch com eventos de início/fim de conversa, atividade/falha de ferramenta e instalador Windows que preserva hooks existentes. A validação final ainda depende de executar o instalador e observar uma sessão real no Cursor Desktop.
-2. **Descoberta e atualização de sessões:** automatizar o envio de início, atividade e encerramento usando os mecanismos que o host realmente oferece.
-3. **Auditoria mais completa:** identificar a origem e o nível de confiança de cada evento, sem confundir relatos do agente com observação direta.
-4. **Qualidade e confiança dos dados:** diferenciar observação direta, evento reportado pelo agente e dados indisponíveis.
-5. **Uso por sessão:** armazenar contadores somente quando a fonte os fornece e documentar a origem.
-6. **Estimativas de custo:** usar preços e regras por provedor, separar API de planos por assinatura e indicar claramente estimativas.
-7. **Políticas de permissão:** integrar primeiro com mecanismos oficiais de autorização do host. Só anunciar bloqueio quando o ACC estiver em um ponto confiável de controle.
+1. **Validar no computador do usuário:** abrir o painel, confirmar a navegação de modelos locais e verificar runtimes instalados.
+2. **Melhorar a instalação:** tornar a instalação do núcleo e das integrações reproduzível sem Docker e sem serviços pagos.
+3. **Aumentar cobertura de hosts gratuitos:** adicionar conectores somente quando houver APIs, hooks ou protocolos públicos que permitam observar sessões reais.
+4. **Confiabilidade de sessão:** expiração de sessões, deduplicação de eventos, origem dos dados e estados de desconexão.
+5. **Histórico e notificações:** filtros, busca, exportação e alertas para sessões que precisam de atenção.
+6. **Uso e desempenho:** mostrar tokens e memória somente quando a fonte realmente disponibilizar os valores.
+7. **Governança por integração:** conectar aprovações aos pontos oficiais de autorização dos hosts; não prometer bloqueio genérico.
+8. **Distribuição:** documentação para instalação, atualização, backup e remoção.
 
-## Fora do foco por enquanto
+## Critérios obrigatórios
 
-- Orquestração multiagente autônoma.
-- Execução arbitrária de comandos no PC.
-- Aplicativo móvel nativo.
-- Conectores específicos para todos os provedores ao mesmo tempo.
-- Bloqueio universal de ações em hosts que não oferecem pontos confiáveis de autorização.
+- O uso central não exige pagamento, chave de API paga ou conta em serviço comercial.
+- Toda integração remota gratuita deve documentar limites e requisitos de conta.
+- Nenhum custo, token ou atividade pode ser inventado para preencher a interface.
+- A tela deve diferenciar runtime, modelo, sessão, evento reportado e execução observada.
+- Integrações locais consultam apenas loopback por padrão.
+- O COSMOS não deve executar comandos arbitrários nem contornar controles do host.
 
-## Validação que ainda depende de host real
+## Ainda depende de validação real
 
-- Instalar o conector no Cursor Desktop do usuário e verificar agente, sessão e linha do tempo com eventos reais.
-
-- Configurar um host MCP real e confirmar descoberta das ferramentas.
-- Confirmar se o host reporta sessões automaticamente ou exige chamadas explícitas do agente.
-- Confirmar disponibilidade e semântica dos metadados de uso.
-- Validar qualquer integração de autorização antes de anunciar controle preventivo.
+- Confirmar os três endpoints locais em instalações reais de Ollama, LM Studio e llama.cpp server.
+- Confirmar a compatibilidade do conector Cursor Hooks com a versão instalada pelo usuário.
+- Conectar pelo menos um host gratuito via MCP e verificar registro, heartbeat, sessão e eventos.
+- Medir o consumo de CPU/RAM do COSMOS no notebook de desenvolvimento.
+- Confirmar o fluxo de instalação e inicialização em Windows limpo.
