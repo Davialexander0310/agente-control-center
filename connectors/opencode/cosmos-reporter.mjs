@@ -136,8 +136,16 @@ export function createCosmosReporter({
 
     // Only a real OpenCode session title may replace the display name.
     // Lifecycle event labels must never overwrite the session's identity.
-    if (info.title) sessionBody.display_name = info.title;
-    else if (event.type === "session.created") sessionBody.display_name = "Sess\u00e3o OpenCode";
+    if (event.type === "session.created") {
+      const candidate = info.title?.trim();
+      const genericLifecycleTitle = candidate && (
+        /^OpenCode (iniciou|concluiu) uma execu\u00e7\u00e3o$/i.test(candidate) ||
+        /^Ciclo de execu\u00e7\u00e3o OpenCode/i.test(candidate)
+      );
+      sessionBody.display_name = candidate && !genericLifecycleTitle
+        ? candidate
+        : "Sess\u00e3o OpenCode";
+    }
     if (projectName) sessionBody.project_name = projectName;
 
     if (event.type === "session.created") sessionBody.started_at = timestamp;
@@ -148,6 +156,7 @@ export function createCosmosReporter({
 
     if (lifecycle.eventType) {
       const accepted = await post("/api/v1/events", {
+        event_id: typeof event.id === "string" ? "opencode:" + event.id : undefined,
         agent_id: AGENT_ID,
         agent_name: "OpenCode",
         event_type: lifecycle.eventType,

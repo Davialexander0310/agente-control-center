@@ -277,6 +277,51 @@ test("execution lifecycle labels are precise and do not overwrite the session ti
   assert.equal(calls[5].body.title, "Ciclo de execu\u00e7\u00e3o OpenCode conclu\u00eddo");
 });
 
+test("execution payload titles never replace the session title and source event IDs are preserved", async () => {
+  const { report, calls } = setup(async (url) =>
+    url.endsWith("/api/v1/sessions")
+      ? response({ id: "cosmos-session-stable-title" })
+      : response({ accepted: true }),
+  );
+
+  await report({
+    id: "evt_created_utf8",
+    type: "session.created",
+    created: 1797076800000,
+    data: { sessionID: "ses_utf8", title: "Revisão da sessão" },
+  });
+  await report({
+    id: "evt_completed_utf8",
+    type: "session.execution.succeeded",
+    created: 1797076801000,
+    data: { sessionID: "ses_utf8", title: "OpenCode concluiu uma execução" },
+  });
+
+  assert.equal(calls[0].body.display_name, "Revisão da sessão");
+  assert.equal(calls[2].body.display_name, undefined);
+  assert.equal(calls[1].body.title, "Sessão OpenCode criada");
+  assert.equal(calls[3].body.title, "Ciclo de execução OpenCode concluído");
+  assert.equal(calls[1].body.event_id, "opencode:evt_created_utf8");
+  assert.equal(calls[3].body.event_id, "opencode:evt_completed_utf8");
+});
+
+test("generic lifecycle text is not accepted as a session title", async () => {
+  const { report, calls } = setup(async (url) =>
+    url.endsWith("/api/v1/sessions")
+      ? response({ id: "cosmos-session-generic-title" })
+      : response({ accepted: true }),
+  );
+
+  await report({
+    id: "evt_generic_title",
+    type: "session.created",
+    created: 1797076800000,
+    data: { sessionID: "ses_generic_title", title: "OpenCode concluiu uma execução" },
+  });
+
+  assert.equal(calls[0].body.display_name, "Sessão OpenCode");
+});
+
 test("separate execution cycles in one session are all preserved", async () => {
   const { report, calls } = setup(async (url) =>
     url.endsWith("/api/v1/sessions")

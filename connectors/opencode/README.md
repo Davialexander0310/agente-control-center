@@ -59,8 +59,8 @@ Se o COSMOS estiver em outro computador, use um endereço HTTPS confiável em `C
 ## Limitações conhecidas
 
 - O stream de eventos do OpenCode é volátil: eventos podem ser perdidos durante uma desconexão.
-- O conector deduplica IDs de eventos em memória enquanto o processo está ativo; reiniciar o OpenCode limpa esse histórico temporário.
-- O nome da sessão só é atualizado quando o OpenCode fornece um título real; rótulos de início/conclusão de execução não substituem o nome da sessão.
+- O conector deduplica IDs em memória durante a execução e envia o ID de origem ao núcleo; a API trata reenvios com o mesmo ID como idempotentes, inclusive após reinicialização.
+- O nome da sessão é definido no evento de criação, usando um título real quando disponível; rótulos transitórios dos eventos de execução nunca substituem essa identidade.
 - As mensagens com acentos no plugin são escritas com escapes Unicode para evitar corrupção de caracteres em cópias feitas pelo Windows PowerShell 5.1.
 - A integração acompanha ciclo de vida de sessão e execução, não é captura completa de todas as atividades.
 - A validação automatizada cobre o mapeamento e o envio para uma API simulada. O carregamento com uma instalação real do OpenCode ainda precisa de teste no Windows.
