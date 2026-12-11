@@ -98,7 +98,7 @@ def verify_api_key(
 WEB_INDEX = Path(__file__).resolve().parents[2] / "web" / "index.html"
 WEB_ASSETS = Path(__file__).resolve().parents[2] / "web" / "assets"
 
-app = FastAPI(title="Agent Control Center Core", version="0.6.0")
+app = FastAPI(title="COSMOS Core", version="0.6.0")
 app.mount("/assets", StaticFiles(directory=WEB_ASSETS, check_dir=False), name="assets")
 app.include_router(tasks.router, dependencies=[Depends(verify_api_key)])
 app.include_router(sessions.router, dependencies=[Depends(verify_api_key)])
@@ -132,7 +132,7 @@ def serve_manifest():
 def health_check() -> dict:
     return {
         "status": "ok",
-        "service": "agent-control-center-core",
+        "service": "cosmos-core",
         "version": "0.6.0",
         "ws_clients": len(manager.active_connections),
         "timestamp": datetime.now(timezone.utc).isoformat(),
