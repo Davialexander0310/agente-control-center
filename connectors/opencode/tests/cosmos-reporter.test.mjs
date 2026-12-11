@@ -242,3 +242,65 @@ test("missing API key prevents network requests", async () => {
   assert.equal(calls, 0);
   assert.equal(warnings.length, 1);
 });
+
+test("execution lifecycle labels are precise and do not overwrite the session title", async () => {
+  const { report, calls } = setup(async (url) =>
+    url.endsWith("/api/v1/sessions")
+      ? response({ id: "cosmos-session-stable-title" })
+      : response({ accepted: true }),
+  );
+
+  await report({
+    id: "evt_title_created",
+    type: "session.created",
+    created: 1797076800000,
+    data: { sessionID: "ses_stable_title", title: "Revisar API" },
+  });
+  await report({
+    id: "evt_title_started",
+    type: "session.execution.started",
+    created: 1797076801000,
+    data: { sessionID: "ses_stable_title" },
+  });
+  await report({
+    id: "evt_title_succeeded",
+    type: "session.execution.succeeded",
+    created: 1797076802000,
+    data: { sessionID: "ses_stable_title" },
+  });
+
+  assert.equal(calls[0].body.display_name, "Revisar API");
+  assert.equal(calls[1].body.display_name, undefined);
+  assert.equal(calls[2].body.display_name, undefined);
+  assert.equal(calls[3].body.title, "Sess\\u00e3o OpenCode criada");
+  assert.equal(calls[5].body.title, "Ciclo de execu\\u00e7\\u00e3o OpenCode iniciado");
+  assert.equal(calls[7].body.title, "Ciclo de execu\\u00e7\\u00e3o OpenCode conclu\\u00eddo");
+});
+
+test("separate execution cycles in one session are all preserved", async () => {
+  const { report, calls } = setup(async (url) =>
+    url.endsWith("/api/v1/sessions")
+      ? response({ id: "cosmos-session-multiple-cycles" })
+      : response({ accepted: true }),
+  );
+
+  for (const [suffix, type, created] of [
+    ["1", "session.execution.started", 1797076801000],
+    ["2", "session.execution.succeeded", 1797076802000],
+    ["3", "session.execution.started", 1797076803000],
+    ["4", "session.execution.succeeded", 1797076804000],
+  ]) {
+    await report({
+      id: "evt_cycle_" + suffix,
+      type,
+      created,
+      data: { sessionID: "ses_multiple_cycles" },
+    });
+  }
+
+  assert.equal(calls.filter((call) => call.url.endsWith("/api/v1/events")).length, 4);
+  assert.deepEqual(
+    calls.filter((call) => call.url.endsWith("/api/v1/events")).map((call) => call.body.event_type),
+    ["task.started", "task.completed", "task.started", "task.completed"],
+  );
+});

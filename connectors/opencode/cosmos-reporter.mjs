@@ -40,7 +40,7 @@ export function createCosmosReporter({
 
   async function post(path, body) {
     if (!apiKey) {
-      logger.warn("[COSMOS] COSMOS_API_KEY/ACC_API_KEY ausente; evento não enviado.");
+      logger.warn("[COSMOS] COSMOS_API_KEY/ACC_API_KEY ausente; evento n\u00e3o enviado.");
       return null;
     }
 
@@ -55,12 +55,12 @@ export function createCosmosReporter({
         signal: AbortSignal.timeout(2500),
       });
       if (!response.ok) {
-        logger.warn("[COSMOS] API respondeu", response.status, "ao registrar sessão/evento.");
+        logger.warn("[COSMOS] API respondeu", response.status, "ao registrar sess\u00e3o/evento.");
         return null;
       }
       return await response.json().catch(() => null);
     } catch (error) {
-      logger.warn("[COSMOS] Falha de comunicação com o núcleo:", error?.message || "erro desconhecido");
+      logger.warn("[COSMOS] Falha de comunica\u00e7\u00e3o com o n\u00facleo:", error?.message || "erro desconhecido");
       return null;
     }
   }
@@ -73,31 +73,31 @@ export function createCosmosReporter({
       "session.created": {
         status: "idle",
         eventType: "session.started",
-        title: "Sessão OpenCode criada",
+        title: "Sess\u00e3o OpenCode criada",
         severity: "info",
       },
       "session.execution.started": {
         status: "active",
         eventType: "task.started",
-        title: "OpenCode iniciou uma execução",
+        title: "Ciclo de execu\u00e7\u00e3o OpenCode iniciado",
         severity: "info",
       },
       "session.execution.succeeded": {
         status: "idle",
         eventType: "task.completed",
-        title: "OpenCode concluiu uma execução",
+        title: "Ciclo de execu\u00e7\u00e3o OpenCode conclu\u00eddo",
         severity: "info",
       },
       "session.execution.failed": {
         status: "idle",
         eventType: "error.raised",
-        title: "Execução OpenCode falhou",
+        title: "Ciclo de execu\u00e7\u00e3o do OpenCode falhou",
         severity: "warning",
       },
       "session.execution.interrupted": {
         status: "idle",
         eventType: "error.raised",
-        title: "Execução OpenCode foi interrompida",
+        title: "Ciclo de execu\u00e7\u00e3o do OpenCode foi interrompido",
         severity: "warning",
       },
       "session.idle": {
@@ -107,7 +107,7 @@ export function createCosmosReporter({
       "session.deleted": {
         status: "completed",
         eventType: "session.ended",
-        title: "Sessão OpenCode encerrada",
+        title: "Sess\u00e3o OpenCode encerrada",
         severity: "info",
       },
     }[event.type];
@@ -134,8 +134,10 @@ export function createCosmosReporter({
       last_activity_at: timestamp,
     };
 
+    // Only a real OpenCode session title may replace the display name.
+    // Lifecycle event labels must never overwrite the session's identity.
     if (info.title) sessionBody.display_name = info.title;
-    else if (lifecycle.title) sessionBody.display_name = lifecycle.title;
+    else if (event.type === "session.created") sessionBody.display_name = "Sess\u00e3o OpenCode";
     if (projectName) sessionBody.project_name = projectName;
 
     if (event.type === "session.created") sessionBody.started_at = timestamp;
@@ -150,7 +152,7 @@ export function createCosmosReporter({
         agent_name: "OpenCode",
         event_type: lifecycle.eventType,
         severity: lifecycle.severity || "info",
-        title: lifecycle.title || "Atualização da sessão OpenCode",
+        title: lifecycle.title || "Atualiza\u00e7\u00e3o da sess\u00e3o OpenCode",
         timestamp,
         session_id: session.id,
       });

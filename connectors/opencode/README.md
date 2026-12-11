@@ -17,14 +17,14 @@ https://opencode.ai/docs/build/plugins/migrate-v1/
 | Evento OpenCode V2 | Estado no COSMOS | Evento no COSMOS |
 |---|---|---|
 | `session.created` | Ocioso | `session.started` |
-| `session.execution.started` | Ativo | `task.started` |
-| `session.execution.succeeded` | Ocioso | `task.completed` |
+| `session.execution.started` | Ativo | `task.started` (ciclo de execução iniciado) |
+| `session.execution.succeeded` | Ocioso | `task.completed` (ciclo de execução concluído) |
 | `session.execution.failed` | Ocioso | `error.raised` |
 | `session.execution.interrupted` | Ocioso | `error.raised` |
 | `session.idle` | Ocioso | Sem evento adicional |
 | `session.deleted` | Concluído | `session.ended` |
 
-A integração usa o formato V2 real dos eventos, em que o identificador fica em `event.data.sessionID`.
+A integração usa o formato V2 real dos eventos, em que o identificador fica em `event.data.sessionID`. Cada par `session.execution.started` / `session.execution.succeeded` representa um ciclo de execução reportado pelo OpenCode; uma mesma sessão pode conter vários ciclos. O conector preserva cada evento com ID de origem distinto e não os trata como tarefas independentes comprovadas.
 
 ## Privacidade
 
@@ -60,5 +60,7 @@ Se o COSMOS estiver em outro computador, use um endereço HTTPS confiável em `C
 
 - O stream de eventos do OpenCode é volátil: eventos podem ser perdidos durante uma desconexão.
 - O conector deduplica IDs de eventos em memória enquanto o processo está ativo; reiniciar o OpenCode limpa esse histórico temporário.
+- O nome da sessão só é atualizado quando o OpenCode fornece um título real; rótulos de início/conclusão de execução não substituem o nome da sessão.
+- As mensagens com acentos no plugin são escritas com escapes Unicode para evitar corrupção de caracteres em cópias feitas pelo Windows PowerShell 5.1.
 - A integração acompanha ciclo de vida de sessão e execução, não é captura completa de todas as atividades.
 - A validação automatizada cobre o mapeamento e o envio para uma API simulada. O carregamento com uma instalação real do OpenCode ainda precisa de teste no Windows.
