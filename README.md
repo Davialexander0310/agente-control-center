@@ -12,7 +12,8 @@ Central local-first para observar e organizar agentes de IA com foco em ferramen
 
 ```mermaid
 flowchart LR
-    L[Ollama / LM Studio / llama.cpp] -->|Inventário local somente leitura| B[API FastAPI]\n    A[Hosts gratuitos compatíveis com MCP] -->|Ferramentas via MCP stdio| M[COSMOS MCP Gateway]
+    L[Ollama / LM Studio / llama.cpp] -->|Inventário local somente leitura| B[API FastAPI]
+    A[Hosts gratuitos compatíveis com MCP] -->|Ferramentas via MCP stdio| M[COSMOS MCP Gateway]
     M -->|Eventos, heartbeat e sessões reportadas| B
     A2[Agentes com SDK ou HTTP] -->|Eventos e heartbeat| B
     B --> C[Motor de políticas]
