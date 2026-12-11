@@ -20,12 +20,18 @@ function sessionInfo(event) {
   const id = candidate.id || candidate.sessionID || candidate.sessionId ||
     properties.sessionID || properties.sessionId;
   if (typeof id !== "string" || !id.trim()) return null;
+
+  const createdAt = candidate.time && candidate.time.created;
+  const createdDate = typeof createdAt === "number"
+    ? new Date(createdAt < 1e12 ? createdAt * 1000 : createdAt)
+    : null;
+
   return {
     id: id.slice(0, 255),
     title: typeof candidate.title === "string" ? candidate.title.slice(0, 160) : null,
     directory: typeof candidate.directory === "string" ? candidate.directory : null,
-    time: candidate.time && typeof candidate.time.created === "number"
-      ? new Date(candidate.time.created).toISOString()
+    startedAt: createdDate && !Number.isNaN(createdDate.getTime())
+      ? createdDate.toISOString()
       : new Date().toISOString(),
   };
 }
@@ -39,8 +45,9 @@ function projectLabel(directory) {
 async function send(path, body) {
   if (!API_KEY) {
     console.warn("[COSMOS] COSMOS_API_KEY/ACC_API_KEY ausente; evento não enviado.");
-    return;
+    return null;
   }
+
   try {
     const response = await fetch(API_URL + path, {
       method: "POST",
@@ -51,10 +58,12 @@ async function send(path, body) {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(2500),
     });
+
     if (!response.ok) {
-      console.warn("[COSMOS] API respondeu", response.status, "ao registrar evento.");
+      console.warn("[COSMOS] API respondeu", response.status, "ao registrar sessão/evento.");
       return null;
     }
+
     return await response.json().catch(() => null);
   } catch (error) {
     console.warn("[COSMOS] Não foi possível comunicar com o núcleo:", error.message);
@@ -67,19 +76,35 @@ export const CosmosACCPlugin = async ({ directory }) => ({
     if (!event || typeof event.type !== "string") return;
 
     const lifecycle = {
-      "session.created": { status: "active", type: "session.started", title: "Sessão OpenCode iniciada" },
-      "session.idle": { status: "idle", type: "session.idle", title: "Sessão OpenCode ociosa" },
-      "session.deleted": { status: "completed", type: "session.ended", title: "Sessão OpenCode encerrada" },
-      "session.error": { status: "idle", type: "session.error", title: "Erro reportado pelo OpenCode" },
+      "session.created": {
+        status: "active",
+        eventType: "session.started",
+        title: "Sessão OpenCode iniciada",
+      },
+      "session.idle": {
+        status: "idle",
+        eventType: null,
+        title: "Sessão OpenCode ociosa",
+      },
+      "session.deleted": {
+        status: "completed",
+        eventType: "session.ended",
+        title: "Sessão OpenCode encerrada",
+      },
+      "session.error": {
+        status: "idle",
+        eventType: "error.raised",
+        title: "Erro reportado pelo OpenCode",
+      },
     }[event.type];
 
     if (!lifecycle) return;
+
     const info = sessionInfo(event);
     if (!info) return;
 
     const now = new Date().toISOString();
     const agentId = "opencode-" + info.id.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 110);
-    const project = projectLabel(directory || info.directory);
 
     const session = await send("/api/v1/sessions", {
       provider: "opencode",
@@ -87,21 +112,23 @@ export const CosmosACCPlugin = async ({ directory }) => ({
       agent_id: agentId,
       agent_name: "OpenCode",
       display_name: info.title || "Sessão OpenCode",
-      project_name: project,
+      project_name: projectLabel(directory || info.directory),
       status: lifecycle.status,
-      started_at: info.time,
+      started_at: info.startedAt,
       last_activity_at: now,
       ended_at: lifecycle.status === "completed" ? now : null,
     });
 
+    if (!lifecycle.eventType || !session || typeof session.id !== "string") return;
+
     await send("/api/v1/events", {
       agent_id: agentId,
       agent_name: "OpenCode",
-      event_type: lifecycle.type,
+      event_type: lifecycle.eventType,
       severity: event.type === "session.error" ? "warning" : "info",
       title: lifecycle.title,
       timestamp: now,
-      session_id: session && typeof session.id === "string" ? session.id : null,
+      session_id: session.id,
     });
   },
 });
