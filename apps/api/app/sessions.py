@@ -98,7 +98,7 @@ def upsert_session(body: SessionUpsert, db: Session = Depends(get_db)) -> dict:
         "input_tokens",
         "output_tokens",
         "reasoning_tokens",
-        "cache_read_tokens,
+        "cache_read_tokens",
         "cache_write_tokens",
     )
     if body.usage is not None:
