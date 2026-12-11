@@ -28,6 +28,7 @@ flowchart LR
 ## Recursos atuais
 
 - API comum de sessões em `/api/v1/sessions`, independente do provedor, com atualização idempotente e métricas cumulativas opcionais.
+- Descoberta somente leitura de modelos locais no Ollama, LM Studio e llama.cpp server, sem chaves de API externas.
 
 - Recepção de eventos de agentes por REST.
 - Avaliação de risco por severidade, palavras-chave e limites configurados.
