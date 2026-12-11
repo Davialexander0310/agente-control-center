@@ -1,44 +1,54 @@
 # Conector COSMOS para OpenCode
 
-Conector local e gratuito que envia ao COSMOS metadados de ciclo de vida das sessões do OpenCode.
+Integração local e gratuita para registrar no COSMOS o ciclo de vida das sessões do OpenCode.
+
+## Compatibilidade
+
+- Implementado para a API V2 de plugins do OpenCode.
+- Usa `Plugin.define` e a assinatura `ctx.event.subscribe()`.
+- Requer uma versão do OpenCode que disponibilize `@opencode/plugin` e a API V2.
+- Não oferece compatibilidade com implementações V1 antigas.
+
+A API V2 é diferente da V1: plugins V1 não executam em V2. Consulte a documentação oficial de migração antes de usar versões antigas ou futuras do host:
+https://opencode.ai/docs/build/plugins/migrate-v1/
 
 ## O que reporta
 
-- Início de sessão (`session.created`)
-- Sessão ociosa (`session.idle`)
-- Encerramento (`session.deleted`)
-- Erro reportado pelo host (`session.error`)
+- Sessão criada: `session.created`
+- Sessão ociosa: `session.idle`
+- Sessão encerrada: `session.deleted`
+- Execução com falha ou interrompida: `session.execution.failed` e `session.execution.interrupted`
 
-O conector usa a API comum de sessões já existente no COSMOS. Ele não executa tarefas por conta própria e não transforma o OpenCode em um executor remoto.
+O conector atualiza a sessão no endpoint comum do COSMOS e associa eventos compatíveis à sessão retornada pela API.
 
 ## Privacidade
 
-O conector envia somente identificador externo da sessão, nome do host, título da sessão quando disponível, nome da pasta do projeto e estado/horários.
+O conector envia apenas o identificador externo da sessão, o título quando disponível, o nome da pasta do projeto e estado/horários.
 
-Não envia prompts, mensagens, conteúdo de arquivos, caminhos absolutos, argumentos de ferramentas, resultados de ferramentas, variáveis de ambiente ou tokens de uso. Não tenta inferir tokens, custos ou atividade que o OpenCode não reporta.
+Não envia prompts, mensagens, conteúdo de arquivos, caminhos absolutos, argumentos/resultados de ferramentas, variáveis de ambiente ou tokens de uso. Não estima custos ou atividade que o OpenCode não reporta.
 
 ## Requisitos
 
 - COSMOS em execução e acessível pelo computador que executa OpenCode.
-- OpenCode com suporte ao formato de plugin V1.
-- Variável de ambiente `COSMOS_API_KEY` configurada no processo do OpenCode, com o mesmo valor de `ACC_API_KEY` do COSMOS.
+- OpenCode com suporte à API V2 de plugins.
+- Variável de ambiente `COSMOS_API_KEY` no processo do OpenCode, com o mesmo valor de `ACC_API_KEY` configurado no COSMOS.
 - Opcional: `COSMOS_API_URL` para alterar a URL local padrão.
 
 ## Instalação manual no Windows
 
-1. Copie `cosmos-acc.js` para a pasta global de plugins do OpenCode:
-   `%USERPROFILE%\\.config\\opencode\\plugins\\cosmos-acc.js`
-2. Configure `COSMOS_API_KEY` no ambiente usado para iniciar o OpenCode. Não coloque a chave em arquivos versionados nem compartilhe seu valor.
-3. Reinicie o OpenCode.
-4. Inicie e encerre uma sessão de teste.
-5. No COSMOS, abra **Sessões** e atualize a lista.
+1. Crie a pasta global de plugins se ainda não existir:
+   `%USERPROFILE%\\.config\\opencode\\plugins\\`
+2. Copie **os dois arquivos** `cosmos-acc.js` e `cosmos-reporter.mjs` para essa pasta.
+3. Configure `COSMOS_API_KEY` no ambiente usado para iniciar o OpenCode. Não coloque a chave em arquivos versionados nem compartilhe seu valor.
+4. Reinicie o OpenCode.
+5. Inicie uma sessão e confira a aba **Sessões** do COSMOS.
 
-Se o COSMOS estiver em outro computador, configure `COSMOS_API_URL` para um endereço HTTPS confiável e mantenha a chave protegida. Não exponha a API sem proteção à rede.
+Se o COSMOS estiver em outro computador, use um endereço HTTPS confiável em `COSMOS_API_URL`. Não exponha a API sem proteção à rede.
 
 ## Limitações
 
-- O primeiro corte acompanha o ciclo de vida reportado pelo plugin; não é captura integral de cada ação.
-- O evento de sessão pode variar entre versões do OpenCode. O conector ignora eventos sem identificador reconhecível.
-- O status `idle` significa que o host reportou a sessão ociosa, não necessariamente encerrada.
-- Este conector não configura o Ollama nem seleciona modelos. A escolha do modelo continua sendo feita no OpenCode.
-- A API comum do COSMOS valida a sessão e armazena eventos; o painel apresenta os dados reportados pelo host.
+- A integração acompanha somente os eventos de ciclo de vida listados acima; não é captura completa de todas as atividades.
+- Eventos sem identificador de sessão reconhecido são ignorados.
+- O estado `idle` significa que o host informou que a sessão está ociosa, não que ela foi encerrada.
+- O conector não configura Ollama nem seleciona modelos.
+- A validação automatizada cobre o mapeamento e o envio para uma API simulada. A compatibilidade com uma instalação real do OpenCode ainda precisa de teste no Windows.
