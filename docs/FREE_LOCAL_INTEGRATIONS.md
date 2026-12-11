@@ -31,7 +31,9 @@ A API /v1/models informa os identificadores anunciados pelo servidor. Ela não g
 
 Inicie um servidor local com a API compatível com OpenAI na porta padrão 8080. O COSMOS consulta apenas /v1/models.
 
-O painel COSMOS continua exigindo o login local normal do próprio sistema. A ausência de chave citada aqui significa que os runtimes locais não precisam de uma chave de API comercial.\n\n## Privacidade e limites
+O painel COSMOS continua exigindo o login local normal do próprio sistema. A ausência de chave citada aqui significa que os runtimes locais não precisam de uma chave de API comercial.
+
+## Privacidade e limites
 
 - Todas as consultas são feitas para 127.0.0.1; o COSMOS não consulta hosts remotos.
 - Redirecionamentos HTTP são recusados.
