@@ -380,7 +380,8 @@ test("session usage updates read model and token totals without reading message 
   assert.equal(calls[0].body.model, "ollama/qwen2.5-coder:3b");
   assert.deepEqual(calls[0].body.usage, {
     input_tokens: 1200,
-    output_tokens: 340,
+    output_tokens: 300,
+    reasoning_tokens: 40,
     cache_read_tokens: 500,
     cache_write_tokens: 100,
   });
