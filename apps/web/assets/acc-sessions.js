@@ -68,7 +68,7 @@
     target.innerHTML =
       '<div class="table-wrap"><table class="tech-table"><thead><tr><th>Sessão</th><th>Provedor</th><th>Projeto</th><th>Modelo</th><th>Estado</th><th>Última atividade</th><th>Tokens reportados</th><th>Ações</th></tr></thead><tbody>' +
       rows.map(function (session) {
-        return '<tr><td><strong>' + escapeHtml(session.display_name || session.agent_name) + '</strong><span class="mono text-3" style="display:block;font-size:10px;margin-top:3px;">' +
+        return '<tr><td><strong>' + escapeHtml(session.display_name || session.agent_name) + '</strong><span class="mono text-3" style="display:inline-block;font-size:10px;margin-left:8px;vertical-align:middle;">' +
           escapeHtml(session.external_session_id) + '</span></td><td>' + escapeHtml(session.provider) +
           '</td><td>' + escapeHtml(session.project_name || "—") +
           '</td><td>' + escapeHtml(session.model || "—") +
