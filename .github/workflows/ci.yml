@@ -28,6 +28,16 @@ jobs:
           python -m pip install -r requirements.txt pytest httpx
           python -m pip install -r ../../connectors/mcp-gateway/requirements.txt
 
+      - name: Set up Node.js for OpenCode connector tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run OpenCode connector tests
+        run: |
+          node --check ../../connectors/opencode/cosmos-acc.js
+          node --test ../../connectors/opencode/tests/*.test.mjs
+
       - name: Compile Python connectors
         run: python -m compileall -q ../../connectors/python-sdk ../../connectors/pc-executor ../../connectors/mcp-gateway ../../connectors/cursor
 

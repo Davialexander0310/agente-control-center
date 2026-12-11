@@ -221,6 +221,30 @@ def test_events_without_session_remain_backward_compatible():
     assert event["session_id"] is None
 
 
+def test_event_ingestion_is_idempotent_for_same_source_event_id():
+    created = client.post("/api/v1/sessions", headers=HEADERS, json=session_payload())
+    session_id = created.json()["id"]
+    payload = {
+        "event_id": "opencode:source-event-123",
+        "agent_id": "session-test-agent",
+        "agent_name": "Agente de teste",
+        "session_id": session_id,
+        "event_type": "task.completed",
+        "title": "Ciclo de execução concluído",
+        "timestamp": "2026-12-09T10:08:00Z",
+    }
+
+    first = client.post("/api/v1/events", headers=HEADERS, json=payload)
+    second = client.post("/api/v1/events", headers=HEADERS, json=payload)
+
+    assert first.status_code == second.status_code == 201
+    assert first.json()["event_id"] == second.json()["event_id"]
+    assert second.json()["duplicate"] is True
+    timeline = client.get(f"/api/v1/sessions/{session_id}/events", headers=HEADERS)
+    assert len(timeline.json()) == 1
+    assert timeline.json()[0]["title"] == "Ciclo de execução concluído"
+
+
 def test_get_missing_session_returns_404():
     response = client.get("/api/v1/sessions/missing", headers=HEADERS)
     assert response.status_code == 404

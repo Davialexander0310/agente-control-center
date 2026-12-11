@@ -206,6 +206,24 @@ async def update_policies(body: dict[str, Any]) -> dict[str, Any]:
 
 @app.post("/api/v1/events", status_code=201, dependencies=[Depends(verify_api_key)])
 async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> dict:
+    existing_event = (
+        db.query(models.Event)
+        .filter(models.Event.event_id == event_in.event_id)
+        .first()
+    )
+    if existing_event is not None:
+        if existing_event.agent_id != event_in.agent_id:
+            raise HTTPException(status_code=409, detail="Event ID already belongs to another agent")
+        return {
+            "accepted": True,
+            "event_id": existing_event.event_id,
+            "session_id": existing_event.session_id,
+            "approval_id": None,
+            "auto_approved": False,
+            "policy_reason": None,
+            "duplicate": True,
+        }
+
     now = datetime.now(timezone.utc)
     approval_id = None
     auto_approved = False
