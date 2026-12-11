@@ -51,17 +51,16 @@ def collect_changes(db) -> list[Change]:
         models.AgentSession.provider == "opencode"
     ).all():
         repaired = repair_cp437_mojibake(session.display_name)
-        if repaired != session.display_name:
-            changes.append(Change("agent_sessions", session.id, "display_name",
-                                  session.display_name, repaired))
-        if session.display_name in (
+        if repaired in (
             "OpenCode concluiu uma execução",
             "Ciclo de execução OpenCode concluído",
             "OpenCode iniciou uma execução",
             "Ciclo de execução OpenCode iniciado",
         ):
+            repaired = "Sessão OpenCode"
+        if repaired != session.display_name:
             changes.append(Change("agent_sessions", session.id, "display_name",
-                                  session.display_name, "Sessão OpenCode"))
+                                  session.display_name, repaired))
     return changes
 
 
@@ -99,7 +98,7 @@ def main() -> int:
             print(f"  DEPOIS: {change.after}")
 
         if not args.apply:
-            print("\nPrévia בלבד: nenhum dado foi alterado. Use --apply para confirmar.")
+            print("\nPrévia: nenhum dado foi alterado. Use --apply para confirmar.")
             return 0
 
         updated = apply_changes(db, changes)
