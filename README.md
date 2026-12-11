@@ -1,19 +1,19 @@
-# Agent Control Center (ACC)
+# COSMOS — Agent Control Center
 
 [![CI - API Tests](https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml/badge.svg)](https://github.com/Davialexander0310/agente-control-center/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12%2B-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-WebSocket%20%2B%20REST-009688)
 
-Núcleo local de governança Human-in-the-Loop para supervisionar agentes de IA. O ACC recebe eventos, aplica políticas, registra solicitações de aprovação e apresenta alertas em uma interface web que também pode ser aberta em um celular.
+Central local-first para observar e organizar agentes de IA com foco em ferramentas gratuitas. O COSMOS reúne sessões e eventos reportados por conectores, descobre runtimes de modelos locais e mantém histórico e governança no próprio computador.
 
-> O repositório está em desenvolvimento. O núcleo atual oferece eventos, agentes, políticas, aprovações, WebSocket e uma fila supervisionada de tarefas para o Windows Executor. O catálogo central oferece sete ações locais no Windows, todas com aprovação humana obrigatória. O gateway MCP já oferece uma integração única e independente de provedor para hosts compatíveis; coordenação multiagente e pareamento PhoneBox continuam em desenvolvimento.
+> O projeto está em desenvolvimento. O núcleo não exige assinatura ou API paga. Integrações locais são somente leitura; sessões e atividades de agentes dependem de conectores ou hosts compatíveis. O COSMOS não é um orquestrador autônomo e não promete observar ações que o host não reporte.
 
 ## Arquitetura atual
 
 ```mermaid
 flowchart LR
-    A[Hosts de IA compatíveis com MCP] -->|Ferramentas via MCP stdio| M[ACC MCP Gateway]
-    M -->|Eventos, heartbeat e aprovações| B[API FastAPI]
+    L[Ollama / LM Studio / llama.cpp] -->|Inventário local somente leitura| B[API FastAPI]\n    A[Hosts gratuitos compatíveis com MCP] -->|Ferramentas via MCP stdio| M[COSMOS MCP Gateway]
+    M -->|Eventos, heartbeat e sessões reportadas| B
     A2[Agentes com SDK ou HTTP] -->|Eventos e heartbeat| B
     B --> C[Motor de políticas]
     C --> D[SQLite: agentes, eventos, aprovações e tarefas]
@@ -40,7 +40,7 @@ flowchart LR
 - Catálogo central de ações do Executor, consultado pela interface e validado pelo backend e pelo processo local.
 - Interface web com alertas, histórico e controle por voz quando o navegador oferece suporte.
 
-## Segurança e acesso
+## Integrações gratuitas\n\nConsulte [Integrações locais gratuitas](docs/FREE_LOCAL_INTEGRATIONS.md) para configurar runtimes locais. O gateway MCP é opcional e funciona apenas com hosts que suportem o protocolo; ele não torna gratuito um serviço de IA que seja pago.\n\n## Segurança e acesso
 
 - A API exige X-API-Key nas integrações e rotas privadas.
 - O painel troca a chave por uma sessão temporária em cookie HttpOnly e SameSite=Strict.
@@ -98,7 +98,7 @@ python -m pytest -v
 - [Catálogo e fila do Windows Executor](connectors/pc-executor/README.md)
 - [Gateway MCP universal](connectors/mcp-gateway/README.md)
 - [Conectando um agente Python pelo SDK](connectors/python-sdk/README.md)
-- [Direção do produto](docs/PRODUCT_DIRECTION.md)
+- [Direção do produto](docs/PRODUCT_DIRECTION.md)\n- [Integrações locais gratuitas](docs/FREE_LOCAL_INTEGRATIONS.md)
 - [Roadmap de implementação](docs/ROADMAP.md)
 - [Contrato da API de sessões](docs/SESSION_API.md)
 
