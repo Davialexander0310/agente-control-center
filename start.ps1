@@ -42,7 +42,7 @@ $UseHttps = (Test-Path $CertFile) -and (Test-Path $KeyFile)
 $Proto = if ($UseHttps) { "https" } else { "http" }
 
 Write-Host ""
-Write-Host "=== AGENT CONTROL CENTER (ACC CORE) ===" -ForegroundColor Cyan
+Write-Host "=== COSMOS — LOCAL AI CONTROL CENTER ===" -ForegroundColor Cyan
 Write-Host "Painel PC      : ${Proto}://127.0.0.1:8000"
 Write-Host "Painel Celular : ${Proto}://${LanIP}:8000" -ForegroundColor Green
 Write-Host "Chave da API   : configurada (nao exibida)" -ForegroundColor DarkGray
