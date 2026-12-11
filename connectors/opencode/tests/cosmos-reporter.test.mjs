@@ -200,6 +200,29 @@ test("does not send an event if the session upsert fails", async () => {
   assert.ok(calls[0].url.endsWith("/api/v1/sessions"));
 });
 
+test("retries a lifecycle event when COSMOS event delivery fails", async () => {
+  let eventAttempts = 0;
+  const { report, calls } = setup(async (url) => {
+    if (url.endsWith("/api/v1/sessions")) return response({ id: "cosmos-session-retry" });
+    eventAttempts += 1;
+    return eventAttempts === 1
+      ? response({}, false, 503)
+      : response({ accepted: true });
+  });
+  const event = {
+    id: "evt_retry",
+    type: "session.created",
+    created: 1797076800000,
+    data: { sessionID: "ses_retry" },
+  };
+
+  await report(event);
+  await report(event);
+
+  assert.equal(eventAttempts, 2);
+  assert.equal(calls.length, 3);
+});
+
 test("missing API key prevents network requests", async () => {
   let calls = 0;
   const warnings = [];
