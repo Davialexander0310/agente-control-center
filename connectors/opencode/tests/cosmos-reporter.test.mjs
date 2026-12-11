@@ -220,7 +220,7 @@ test("retries a lifecycle event when COSMOS event delivery fails", async () => {
   await report(event);
 
   assert.equal(eventAttempts, 2);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
 });
 
 test("missing API key prevents network requests", async () => {
