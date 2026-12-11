@@ -45,6 +45,7 @@ def serialize_session(session: models.AgentSession) -> dict:
         "usage": {
             "input_tokens": session.input_tokens,
             "output_tokens": session.output_tokens,
+            "reasoning_tokens": session.reasoning_tokens,
             "cache_read_tokens": session.cache_read_tokens,
             "cache_write_tokens": session.cache_write_tokens,
         },
@@ -96,7 +97,8 @@ def upsert_session(body: SessionUpsert, db: Session = Depends(get_db)) -> dict:
     usage_fields = (
         "input_tokens",
         "output_tokens",
-        "cache_read_tokens",
+        "reasoning_tokens",
+        "cache_read_tokens,
         "cache_write_tokens",
     )
     if body.usage is not None:
