@@ -32,7 +32,8 @@
 
     const total = reported.reduce(function (sum, field) { return sum + Number(field[1]); }, 0);
     const partial = reported.length !== fields.length;
-    return '<div class="mono">' + total.toLocaleString("pt-BR") +
+    return '<div class="text-3" style="font-size:9px;">Soma dos campos</div>' +
+      '<div class="mono">' + total.toLocaleString("pt-BR") +
       (partial ? '<span class="text-3" style="font-size:9px;"> · parcial</span>' : '') +
       '</div><div class="text-3" style="font-size:9px;line-height:1.5;margin-top:3px;">' +
       fields.map(function (field) {
