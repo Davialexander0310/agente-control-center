@@ -18,6 +18,19 @@ from app.policy import evaluate_action_policy, load_policy, save_policy
 from app.schemas.events import AgentHeartbeat, ApprovalDecision, EventCreate, SessionLogin
 from app.ws import manager
 
+def repair_cp437_mojibake(value: str | None) -> str | None:
+    """Repair UTF-8 text mistakenly decoded as CP437 in OpenCode event titles."""
+    if value is None or not any(marker in value for marker in ("├", "┬")):
+        return value
+    try:
+        candidate = value.encode("cp437").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return value
+    if candidate == value or any(marker in candidate for marker in ("├", "┬", "�")):
+        return value
+    return candidate
+
+
 Base.metadata.create_all(bind=engine)
 
 
@@ -244,6 +257,11 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
     auto_approved = False
     policy_reason = None
     broadcast_type = event_in.event_type
+    event_title_source = (
+        repair_cp437_mojibake(event_in.title)
+        if event_in.agent_id == "opencode"
+        else event_in.title
+    )
 
     linked_session = None
     if event_in.session_id:
@@ -260,7 +278,7 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
 
     if event_in.event_type == "approval.required":
         requires_human, policy_reason = evaluate_action_policy(
-            title=event_in.title,
+            title=event_title_source,
             description=event_in.description,
             severity=event_in.severity,
             payload=event_in.payload,
@@ -294,7 +312,7 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
         enriched_payload["_auto_approved"] = auto_approved
 
     event_title = (
-        f"[AUTO-APROVADO] {event_in.title}" if auto_approved else event_in.title
+        f"[AUTO-APROVADO] {event_title_source}" if auto_approved else event_title_source
     )
 
     db_event = models.Event(
