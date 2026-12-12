@@ -57,6 +57,34 @@ def test_rejects_missing_api_key():
     assert res.status_code == 401
 
 
+def test_opencode_event_title_repairs_cp437_mojibake():
+    from app import models
+
+    response = client.post(
+        "/api/v1/events",
+        headers=HEADERS,
+        json={
+            "event_id": "opencode-mojibake-regression",
+            "agent_id": "opencode",
+            "agent_name": "OpenCode",
+            "event_type": "session.started",
+            "severity": "info",
+            "title": "Sess├úo OpenCode criada",
+        },
+    )
+    assert response.status_code == 201
+
+    db = TestingSessionLocal()
+    try:
+        event = db.query(models.Event).filter(
+            models.Event.event_id == "opencode-mojibake-regression"
+        ).first()
+        assert event is not None
+        assert event.title == "Sessão OpenCode criada"
+    finally:
+        db.close()
+
+
 def test_auto_approves_safe_routine():
     res = client.post(
         "/api/v1/events",
