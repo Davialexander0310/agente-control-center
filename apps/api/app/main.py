@@ -276,6 +276,12 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
         if linked_session is None:
             raise HTTPException(status_code=404, detail="Session not found for this agent")
 
+    event_title_source = (
+        sessions._repair_cp437_mojibake(event_in.title)
+        if event_in.agent_id == "opencode"
+        else event_in.title
+    )
+
     if event_in.event_type == "approval.required":
         requires_human, policy_reason = evaluate_action_policy(
             title=event_title_source,
@@ -312,7 +318,9 @@ async def ingest_event(event_in: EventCreate, db: Session = Depends(get_db)) -> 
         enriched_payload["_auto_approved"] = auto_approved
 
     event_title = (
-        f"[AUTO-APROVADO] {event_title_source}" if auto_approved else event_title_source
+        f"[AUTO-APROVADO] {event_title_source}"
+        if auto_approved
+        else event_title_source
     )
 
     db_event = models.Event(
