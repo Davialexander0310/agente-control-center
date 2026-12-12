@@ -57,6 +57,34 @@ def test_rejects_missing_api_key():
     assert res.status_code == 401
 
 
+def test_opencode_event_title_repairs_cp437_mojibake():
+    from app import models
+
+    response = client.post(
+        "/api/v1/events",
+        headers=HEADERS,
+        json={
+            "event_id": "opencode-mojibake-regression",
+            "agent_id": "opencode",
+            "agent_name": "OpenCode",
+            "event_type": "session.started",
+            "severity": "info",
+            "title": "Sess├úo OpenCode criada",
+        },
+    )
+    assert response.status_code == 201
+
+    db = TestingSessionLocal()
+    try:
+        event = db.query(models.Event).filter(
+            models.Event.event_id == "opencode-mojibake-regression"
+        ).first()
+        assert event is not None
+        assert event.title == "Sessão OpenCode criada"
+    finally:
+        db.close()
+
+
 def test_auto_approves_safe_routine():
     res = client.post(
         "/api/v1/events",
@@ -409,3 +437,39 @@ def test_agent_heartbeat_persists_dynamic_capabilities():
     listed = client.get("/api/v1/agents", headers=HEADERS)
     agent = next(item for item in listed.json() if item["id"] == agent_id)
     assert agent["capabilities"] == ["research", "summarization", "python"]
+
+
+
+
+def test_opencode_event_titles_repair_cp437_mojibake():
+    titles = [
+        ("Sess" + chr(0xE3) + "o OpenCode criada",
+         "opencode-mojibake-session-created"),
+        ("Ciclo de execu" + chr(0xE7) + chr(0xE3) + "o OpenCode iniciado",
+         "opencode-mojibake-cycle-started"),
+        ("Ciclo de execu" + chr(0xE7) + chr(0xE3) + "o OpenCode conclu" + chr(0xED) + "do",
+         "opencode-mojibake-cycle-completed"),
+    ]
+
+    for correct_title, event_id in titles:
+        broken_title = correct_title.encode("utf-8").decode("cp437")
+
+        res = client.post(
+            "/api/v1/events",
+            headers=HEADERS,
+            json={
+                "event_id": event_id,
+                "agent_id": "opencode",
+                "agent_name": "OpenCode",
+                "event_type": "session.started",
+                "severity": "info",
+                "title": broken_title,
+            },
+        )
+
+        assert res.status_code == 201
+
+        events = client.get("/api/v1/events", headers=HEADERS).json()
+        event = next(item for item in events if item["event_id"] == event_id)
+
+        assert event["title"] == correct_title

@@ -15,6 +15,19 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
 
+def _repair_cp437_mojibake(value: str | None) -> str | None:
+    """Repair UTF-8 text that was mistakenly decoded as CP437."""
+    if value is None or not any(marker in value for marker in ("├", "┬")):
+        return value
+    try:
+        candidate = value.encode("cp437").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return value
+    if candidate == value or any(marker in candidate for marker in ("├", "┬", "�")):
+        return value
+    return candidate
+
+
 def serialize_session(session: models.AgentSession) -> dict:
     return {
         "id": session.id,
@@ -32,6 +45,7 @@ def serialize_session(session: models.AgentSession) -> dict:
         "usage": {
             "input_tokens": session.input_tokens,
             "output_tokens": session.output_tokens,
+            "reasoning_tokens": session.reasoning_tokens,
             "cache_read_tokens": session.cache_read_tokens,
             "cache_write_tokens": session.cache_write_tokens,
         },
@@ -59,9 +73,10 @@ def upsert_session(body: SessionUpsert, db: Session = Depends(get_db)) -> dict:
     values = {
         "agent_id": body.agent_id,
         "agent_name": body.agent_name,
-        "status": body.status,
         "last_activity_at": body.last_activity_at,
     }
+    if "status" in body.model_fields_set and body.status is not None:
+        values["status"] = body.status
 
     if "started_at" in body.model_fields_set and body.started_at is not None:
         values["started_at"] = body.started_at
@@ -69,7 +84,10 @@ def upsert_session(body: SessionUpsert, db: Session = Depends(get_db)) -> dict:
     optional_fields = ("display_name", "project_name", "model")
     for field in optional_fields:
         if field in body.model_fields_set:
-            values[field] = getattr(body, field)
+            value = getattr(body, field)
+            if field == "display_name" and body.provider == "opencode":
+                value = _repair_cp437_mojibake(value)
+            values[field] = value
 
     if "ended_at" in body.model_fields_set:
         values["ended_at"] = body.ended_at
@@ -79,6 +97,7 @@ def upsert_session(body: SessionUpsert, db: Session = Depends(get_db)) -> dict:
     usage_fields = (
         "input_tokens",
         "output_tokens",
+        "reasoning_tokens",
         "cache_read_tokens",
         "cache_write_tokens",
     )
@@ -88,6 +107,7 @@ def upsert_session(body: SessionUpsert, db: Session = Depends(get_db)) -> dict:
                 values[field] = getattr(body.usage, field)
 
     if session is None:
+        values.setdefault("status", "unknown")
         values.setdefault("started_at", body.last_activity_at)
         for field in optional_fields:
             values.setdefault(field, None)

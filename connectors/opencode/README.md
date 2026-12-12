@@ -22,6 +22,8 @@ https://opencode.ai/docs/build/plugins/migrate-v1/
 | `session.execution.failed` | Ocioso | `error.raised` |
 | `session.execution.interrupted` | Ocioso | `error.raised` |
 | `session.idle` | Ocioso | Sem evento adicional |
+| `session.model.selected` | Mantém o estado atual | Atualiza o modelo reportado |
+| `session.usage.updated` | Mantém o estado atual | Atualiza entrada, saída, raciocínio e cache reportados |
 | `session.deleted` | Concluído | `session.ended` |
 
 A integração usa o formato V2 real dos eventos, em que o identificador fica em `event.data.sessionID`. Cada par `session.execution.started` / `session.execution.succeeded` representa um ciclo de execução reportado pelo OpenCode; uma mesma sessão pode conter vários ciclos. O conector preserva cada evento com ID de origem distinto e não os trata como tarefas independentes comprovadas.
@@ -30,7 +32,7 @@ A integração usa o formato V2 real dos eventos, em que o identificador fica em
 
 O conector envia somente o identificador externo da sessão, o título quando disponível, o nome da pasta do projeto e estado/horários.
 
-Não envia prompts, mensagens, conteúdo de arquivos, caminhos absolutos, argumentos/resultados de ferramentas, raciocínio, variáveis de ambiente ou tokens de uso. Não estima custos ou atividade que o OpenCode não reporta.
+Não envia prompts, mensagens, conteúdo de arquivos, caminhos absolutos, argumentos/resultados de ferramentas, conteúdo de raciocínio, variáveis de ambiente ou dados de custo. Envia somente contagens numéricas de tokens que o OpenCode disponibiliza: entrada, saída, raciocínio e cache de leitura/escrita. Não estima valores ausentes nem custos.
 
 ## Requisitos
 
@@ -62,5 +64,5 @@ Se o COSMOS estiver em outro computador, use um endereço HTTPS confiável em `C
 - O conector deduplica IDs em memória durante a execução e envia o ID de origem ao núcleo; a API trata reenvios com o mesmo ID como idempotentes, inclusive após reinicialização.
 - O nome da sessão é definido no evento de criação, usando um título real quando disponível; rótulos transitórios dos eventos de execução nunca substituem essa identidade.
 - As mensagens com acentos no plugin são escritas com escapes Unicode para evitar corrupção de caracteres em cópias feitas pelo Windows PowerShell 5.1.
-- A integração acompanha ciclo de vida de sessão e execução, não é captura completa de todas as atividades.
+- A integração acompanha ciclo de vida, modelo selecionado e uso reportado pelo OpenCode. As categorias de tokens são preservadas separadamente; o painel mostra a soma dos campos disponíveis e marca o resultado como parcial quando alguma categoria não foi reportada. Essa soma não representa custo nem estimativa de tokens únicos. A integração não é captura completa de todas as atividades.
 - A validação automatizada cobre o mapeamento e o envio para uma API simulada. O carregamento com uma instalação real do OpenCode ainda precisa de teste no Windows.

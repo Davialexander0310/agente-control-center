@@ -16,11 +16,36 @@
     return Number.isNaN(date.getTime()) ? "Data indisponível" : date.toLocaleString("pt-BR");
   }
 
-  function tokenCount(session) {
+  function tokenUsageMarkup(session) {
     const usage = session.usage || {};
-    const values = [usage.input_tokens, usage.output_tokens, usage.cache_read_tokens, usage.cache_write_tokens];
-    if (values.every(function (value) { return value == null; })) return "—";
-    return values.reduce(function (total, value) { return total + (Number(value) || 0); }, 0).toLocaleString("pt-BR");
+    const fields = [
+      ["Entrada", usage.input_tokens],
+      ["Saída", usage.output_tokens],
+      ["Raciocínio", usage.reasoning_tokens],
+      ["Cache leitura", usage.cache_read_tokens],
+      ["Cache escrita", usage.cache_write_tokens]
+    ];
+    const reported = fields.filter(function (field) {
+      return field[1] != null && Number.isFinite(Number(field[1])) && Number(field[1]) >= 0;
+    });
+    if (!reported.length) return "—";
+
+    const total = reported.reduce(function (sum, field) { return sum + Number(field[1]); }, 0);
+    const partial = reported.length !== fields.length;
+    return '<div class="text-3" style="font-size:9px;">Soma dos campos</div>' +
+      '<div class="mono">' + total.toLocaleString("pt-BR") +
+      (partial ? '<span class="text-3" style="font-size:9px;"> · parcial</span>' : '') +
+      '</div><div class="text-3" style="font-size:9px;line-height:1.5;margin-top:3px;">' +
+      fields.map(function (field) {
+        const shortLabel = {
+          "Entrada": "E",
+          "Saída": "S",
+          "Raciocínio": "R",
+          "Cache leitura": "CL",
+          "Cache escrita": "CE"
+        }[field[0]];
+        return shortLabel + " " + (field[1] == null ? "—" : Number(field[1]).toLocaleString("pt-BR"));
+      }).join(" · ") + '</div>';
   }
 
   function statusTag(status) {
@@ -66,7 +91,7 @@
       return;
     }
     target.innerHTML =
-      '<div class="table-wrap"><table class="tech-table"><thead><tr><th>Sessão</th><th>Provedor</th><th>Projeto</th><th>Modelo</th><th>Estado</th><th>Última atividade</th><th>Tokens reportados</th><th>Ações</th></tr></thead><tbody>' +
+      '<div class="table-wrap"><table class="tech-table"><thead><tr><th>Sessão</th><th>Provedor</th><th>Projeto</th><th>Modelo</th><th>Estado</th><th>Última atividade</th><th>Uso de tokens</th><th>Ações</th></tr></thead><tbody>' +
       rows.map(function (session) {
         return '<tr><td><strong>' + escapeHtml(session.display_name || session.agent_name) +
           '</strong><div class="mono text-3" style="font-size:10px;margin-top:3px;">ID: ' + escapeHtml(session.external_session_id) +
@@ -75,7 +100,7 @@
           '</td><td>' + escapeHtml(session.model || "—") +
           '</td><td>' + statusTag(session.status) +
           '</td><td class="text-2">' + escapeHtml(formatDate(session.last_activity_at)) +
-          '</td><td class="mono">' + escapeHtml(tokenCount(session)) +
+          '</td><td>' + tokenUsageMarkup(session) +
           '</td><td><button class="btn btn-xs" type="button" data-acc-session-events="' + escapeHtml(session.id) + '">Ver eventos</button></td></tr>';
       }).join("") +
       "</tbody></table></div>";

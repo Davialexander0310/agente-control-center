@@ -349,3 +349,105 @@ test("separate execution cycles in one session are all preserved", async () => {
     ["task.started", "task.completed", "task.started", "task.completed"],
   );
 });
+
+test("session usage updates read model and token totals without reading message content", async () => {
+  const snapshot = {
+    id: "ses_usage",
+    model: { providerID: "ollama", id: "qwen2.5-coder:3b" },
+    tokens: {
+      input: 1200,
+      output: 300,
+      reasoning: 40,
+      cache: { read: 500, write: 100 },
+    },
+  };
+  const { report, calls } = setup(
+    async () => response({ id: "cosmos-session-usage" }),
+    { getSession: async (sessionID) => {
+      assert.equal(sessionID, "ses_usage");
+      return snapshot;
+    } },
+  );
+
+  await report({
+    id: "evt_usage_updated",
+    type: "session.usage.updated",
+    created: 1797076806000,
+    data: { sessionID: "ses_usage" },
+  });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.model, "ollama/qwen2.5-coder:3b");
+  assert.deepEqual(calls[0].body.usage, {
+    input_tokens: 1200,
+    output_tokens: 300,
+    reasoning_tokens: 40,
+    cache_read_tokens: 500,
+    cache_write_tokens: 100,
+  });
+  assert.equal(JSON.stringify(calls[0].body).includes("private"), false);
+});
+
+test("model selection refreshes model metadata without changing the current session status", async () => {
+  const { report, calls } = setup(
+    async () => response({ id: "cosmos-session-model" }),
+    { getSession: async () => ({
+      id: "ses_model",
+      model: { providerID: "anthropic", id: "claude-sonnet" },
+    }) },
+  );
+
+  await report({
+    id: "evt_model_selected",
+    type: "session.model.selected",
+    created: 1797076807000,
+    data: { sessionID: "ses_model" },
+  });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.model, "anthropic/claude-sonnet");
+  assert.equal(Object.hasOwn(calls[0].body, "status"), false);
+});
+
+test("metadata-only updates preserve unavailable usage fields", async () => {
+  const { report, calls } = setup(
+    async () => response({ id: "cosmos-session-partial" }),
+    { getSession: async () => ({
+      id: "ses_partial",
+      tokens: { input: 25, output: 10, cache: {} },
+    }) },
+  );
+
+  await report({
+    id: "evt_usage_partial",
+    type: "session.usage.updated",
+    created: 1797076808000,
+    data: { sessionID: "ses_partial" },
+  });
+
+  assert.deepEqual(calls[0].body.usage, {
+    input_tokens: 25,
+    output_tokens: 10,
+  });
+});
+
+test("session metadata lookup failure does not prevent lifecycle reporting", async () => {
+  const { report, calls } = setup(
+    async (url) => url.endsWith("/api/v1/sessions")
+      ? response({ id: "cosmos-session-fallback" })
+      : response({ accepted: true }),
+    { getSession: async () => { throw new Error("metadata unavailable"); } },
+  );
+
+  await report({
+    id: "evt_created_without_metadata",
+    type: "session.created",
+    created: 1797076809000,
+    data: { sessionID: "ses_no_metadata", title: "Sessão sem metadados" },
+  });
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].body.display_name, "Sessão sem metadados");
+  assert.equal(calls[0].body.model, undefined);
+  assert.equal(calls[0].body.usage, undefined);
+});

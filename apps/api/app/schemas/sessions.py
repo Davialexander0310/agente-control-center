@@ -12,6 +12,7 @@ class SessionUsage(BaseModel):
 
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
+    reasoning_tokens: int | None = Field(default=None, ge=0)
     cache_read_tokens: int | None = Field(default=None, ge=0)
     cache_write_tokens: int | None = Field(default=None, ge=0)
 
@@ -26,7 +27,7 @@ class SessionUpsert(BaseModel):
     display_name: str | None = Field(default=None, max_length=160)
     project_name: str | None = Field(default=None, max_length=160)
     model: str | None = Field(default=None, max_length=120)
-    status: SessionStatus = "unknown"
+    status: SessionStatus | None = None
     started_at: datetime | None = None
     last_activity_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     ended_at: datetime | None = None

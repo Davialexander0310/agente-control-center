@@ -7,6 +7,8 @@ export default Plugin.define({
     const controller = new AbortController();
     const report = createCosmosReporter({
       directory: ctx.location.directory,
+      // Read only session metadata; never fetch message bodies or prompts.
+      getSession: (sessionID) => ctx.session.get({ sessionID }),
     });
 
     void (async () => {

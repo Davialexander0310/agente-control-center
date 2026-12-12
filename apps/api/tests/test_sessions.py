@@ -38,6 +38,7 @@ def session_payload(**overrides):
         "usage": {
             "input_tokens": 1200,
             "output_tokens": 300,
+            "reasoning_tokens": 40,
             "cache_read_tokens": 500,
             "cache_write_tokens": 100,
         },
@@ -59,6 +60,7 @@ def test_create_and_list_session_with_usage():
     assert created["project_name"] == "Projeto ACC"
     assert created["usage"]["input_tokens"] == 1200
     assert created["usage"]["output_tokens"] == 300
+    assert created["usage"]["reasoning_tokens"] == 40
 
     listed = client.get("/api/v1/sessions", headers=HEADERS)
     assert listed.status_code == 200
@@ -248,3 +250,51 @@ def test_event_ingestion_is_idempotent_for_same_source_event_id():
 def test_get_missing_session_returns_404():
     response = client.get("/api/v1/sessions/missing", headers=HEADERS)
     assert response.status_code == 404
+
+def test_opencode_display_name_repairs_cp437_mojibake_on_ingest():
+    response = client.post(
+        "/api/v1/sessions",
+        headers=HEADERS,
+        json=session_payload(
+            provider="opencode",
+            external_session_id="opencode-mojibake-session",
+            agent_id="session-test-opencode",
+            display_name="Sess├úo OpenCode",
+        ),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "Sessão OpenCode"
+
+
+def test_metadata_only_upsert_preserves_existing_status_and_updates_usage():
+    created = client.post(
+        "/api/v1/sessions",
+        headers=HEADERS,
+        json=session_payload(status="active"),
+    )
+    session_id = created.json()["id"]
+
+    metadata_update = {
+        "provider": "custom-agent",
+        "external_session_id": "session-123",
+        "agent_id": "session-test-agent",
+        "agent_name": "Agente de teste",
+        "last_activity_at": "2026-12-09T10:06:00Z",
+        "model": "provider/model-new",
+        "usage": {"input_tokens": 2400, "output_tokens": 700},
+    }
+    updated = client.post(
+        "/api/v1/sessions",
+        headers=HEADERS,
+        json=metadata_update,
+    )
+
+    assert updated.status_code == 200
+    assert updated.json()["id"] == session_id
+    assert updated.json()["status"] == "active"
+    assert updated.json()["model"] == "provider/model-new"
+    assert updated.json()["usage"]["input_tokens"] == 2400
+    assert updated.json()["usage"]["output_tokens"] == 700
+    assert updated.json()["usage"]["reasoning_tokens"] == 40
+    assert updated.json()["usage"]["cache_read_tokens"] == 500
